@@ -942,3 +942,12 @@
 - (ii) E4 confirmé : S de la classe -1 croît avec kappa dans les 24 cellules (loi, d, décalage). Le plus petit kappa est dans `outputs/montecarlo_hd/kappa_minimal.csv`.
 - (iii) Cantelli est un modèle class avec un kappa plus grand : sa robustesse apparente au décalage est un tampon de marge, pas une propriété distincte.
 - Exécution : 169 s, 0 non optimal en B, 1 en C.
+
+## Étape 6d — Mode class_cal et Monte Carlo (2026-11-02)
+
+- Exécution : 393 s, 2 ajustements non optimaux, toutes les cibles atteintes. Critères déclarés d'avance, non modifiés. Lecture retenue avant les résultats : une répétition dégénérée compte avec S = 0 dans la moyenne littérale ; la moyenne sur les seules répétitions non dégénérées (nd) est donnée à côté.
+- E5 NON confirmé : 8 cellules en échec sur 132 (cellules avec au moins 80 % de répétitions non dégénérées), pire S - p de -0,107. Toutes les 8 ont delta* = 2 et N = 200. Sans les répétitions dégénérées : 0 échec, pire -0,018.
+- E6 NON confirmé : 34 cellules sur 48 ont un gain >= 0,02, gain moyen de -0,071 (min -0,795). Sans les répétitions dégénérées : 46 sur 48, gain moyen de +0,064.
+- E7 (coût, sans seuil) : à delta* = 3,5, 0 % de dégénérés et classification quasi identique. À delta* = 2 et d/N = 1 : 48,3 % (fraction 0,5) et 34,4 % (fraction 0,7) de dégénérés contre 0 % pour class, classification 0,936 et 0,945 contre 0,955. Les dégénérés sont concentrés à delta* = 2, p = 0,95.
+- E8 NON confirmé : |biais| < 5 % dans 63 cellules sur 144 seulement, biais de -24,5 % à -0,9 %, toujours négatif. Référence delta_hat à d/N >= 0,5 : +15,6 % à +52,8 %, un peu plus large que les 17 à 46 % annoncés. Le biais de delta_ho est plus faible en valeur absolue et de signe opposé, sans être sous 5 %.
+- Règle empirique de l'étape 6c : S - p ~ -0,07 x d/N, observée à une seule cible delta* = 3,5 et un seul p = 0,90. Elle n'est pas générale : ici, à d/N = 1, class donne environ -0,07 à delta* = 3,5 mais environ -0,13 à delta* = 2.

@@ -295,3 +295,84 @@ def test_cantelli_rule_coincides_with_explicit_kappa(p):
     assert by_rule.w_ == pytest.approx(by_value.w_, abs=1e-8)
     assert by_rule.b_ == pytest.approx(by_value.b_, abs=1e-8)
     assert by_rule.objective_ == pytest.approx(by_value.objective_, abs=1e-8)
+
+
+def gaussian_pair(rng, n):
+    mu = {1: np.array([5.0, 1.0, 0.0]), -1: np.array([-3.0, -1.0, 1.0])}
+    Sigma = {1: np.array([[1.0, 0.2, 0.0], [0.2, 1.5, 0.3], [0.0, 0.3, 0.8]]), -1: np.diag([1.5, 0.7, 1.0])}
+    X = np.vstack([rng.multivariate_normal(mu[label], Sigma[label], size=n) for label in (1, -1)])
+    return X, np.array([1] * n + [-1] * n)
+
+
+@pytest.mark.parametrize("p", [0.8, 0.9, 0.95])
+def test_cal_i_frequency_with_large_calibration_part(p):
+    rng = np.random.default_rng(int(p * 100))
+    N_B, M = 10**6, 10**6
+    X, y = gaussian_pair(rng, N_B + 1000)
+    model = Model("class_cal", C=100.0, p=p, fit_fraction=1000 / (N_B + 1000), seed=1).fit(X, y)
+    assert not model.degenere_
+    fresh, labels = gaussian_pair(rng, M)
+    satisfaction = model.margin_satisfaction(fresh, labels)
+    tolerance = 5 * np.sqrt(p * (1 - p) / M)
+    assert abs(satisfaction[1] - p) <= tolerance
+    assert abs(satisfaction[-1] - p) <= tolerance
+
+
+def test_cal_margins_are_one_at_level_kappa():
+    X, y = gaussian_pair(np.random.default_rng(0), 2000)
+    model = Model("class_cal", C=100.0, p=0.9, seed=2).fit(X, y)
+    _, part_b = model.split_
+    scores = model.decision_function(X[part_b])
+    for label in (1, -1):
+        values = label * scores[y[part_b] == label]
+        assert values.mean() - model.kappa * values.std(ddof=1) == pytest.approx(1.0, abs=1e-9)
+
+
+def test_cal_ii_degenerate_without_exception():
+    rng = np.random.default_rng(3)
+    X = rng.normal(size=(400, 3))
+    X[:200] += 0.1
+    y = np.array([1] * 200 + [-1] * 200)
+    model = Model("class_cal", C=100.0, p=0.95, seed=1).fit(X, y)
+    assert model.delta_ho_ <= model.kappa and model.degenere_
+    assert np.all(model.w_ == 0) and model.b_ == 0
+    assert model.margin_satisfaction(X, y) == {-1: 0.0, 1: 0.0}
+
+
+def test_cal_iii_deterministic():
+    X, y = gaussian_pair(np.random.default_rng(4), 300)
+    first, second = (Model("class_cal", C=100.0, p=0.9, seed=7).fit(X, y) for _ in range(2))
+    assert np.array_equal(first.w_, second.w_) and first.b_ == second.b_
+    assert np.array_equal(first.split_[0], second.split_[0])
+
+
+def test_cal_iv_scale_invariant_predictions():
+    X, y = gaussian_pair(np.random.default_rng(5), 500)
+    fresh, _ = gaussian_pair(np.random.default_rng(6), 2000)
+    base = Model("class_cal", C=100.0, p=0.9, seed=7).fit(X, y)
+    scaled = Model("class_cal", C=100.0, p=0.9, seed=7).fit(10.0 * X, y)
+    assert np.array_equal(base.predict(fresh), scaled.predict(10.0 * fresh))
+
+
+def test_cal_v_groups_never_on_both_sides():
+    X, y = gaussian_pair(np.random.default_rng(8), 200)
+    groups = np.array([f"g{i % 12}" for i in range(400)])
+    model = Model("class_cal", C=100.0, p=0.8, seed=9).fit(X, y, groups=groups)
+    part_a, part_b = model.split_
+    assert not set(groups[part_a]) & set(groups[part_b])
+
+
+def test_cal_vi_split_disjoint_and_stratified():
+    X, y = gaussian_pair(np.random.default_rng(10), 300)
+    y[:100] = -1
+    part_a, part_b = Model("class_cal", C=100.0, p=0.8, fit_fraction=0.7, seed=3).fit(X, y).split_
+    assert not set(part_a) & set(part_b)
+    assert len(part_a) + len(part_b) == len(y)
+    assert np.sum(y[part_a] == 1) == int(0.7 * 200)
+    assert np.sum(y[part_a] == -1) == int(0.7 * 400)
+
+
+def test_groups_refused_for_other_modes():
+    X, y = gaussian_pair(np.random.default_rng(11), 20)
+    with pytest.raises(ValueError, match="class_cal"):
+        Model("class", kappa=1.0).fit(X, y, groups=np.arange(40))

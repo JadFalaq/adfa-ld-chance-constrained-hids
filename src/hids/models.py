@@ -8,7 +8,7 @@ from scipy.stats import norm
 
 from hids.moments import cholesky_factor, class_moments, regularize, report
 
-MODES = ("svc", "class", "point", "hybrid", "ls")
+MODES = ("svc", "class", "point", "hybrid", "ls", "class_cal")
 KAPPA_RULES = ("gaussian", "cantelli")
 CLASSES = (-1, 1)
 DEFAULT_RIDGE_C = 1e-3
@@ -36,6 +36,42 @@ def _check_status(status, allow_inaccurate=False):
         raise RuntimeError(f"Résolution non optimale : statut {status!r}")
 
 
+def stratified_split(y, fit_fraction, seed, groups=None):
+    """Renvoie (indices de A, indices de B), triés, stratifiés par classe.
+
+    Avec `groups`, un groupe entier va dans A ou dans B : la fraction n'est alors qu'approchée.
+    """
+    if not 0 < fit_fraction < 1:
+        raise ValueError(f"fit_fraction doit être dans ]0 ; 1[ : {fit_fraction}")
+    y = np.asarray(y)
+    rng = np.random.default_rng(seed)
+    in_a = np.zeros(len(y), dtype=bool)
+    if groups is None:
+        for label in CLASSES:
+            rows = rng.permutation(np.flatnonzero(y == label))
+            in_a[rows[: int(np.floor(fit_fraction * len(rows)))]] = True
+    else:
+        groups = np.asarray(groups)
+        assigned = {}
+        for label in CLASSES:
+            rows = np.flatnonzero(y == label)
+            target = fit_fraction * len(rows)
+            count = sum(np.sum(groups[rows] == group) for group, side in assigned.items() if side)
+            for group in rng.permutation(np.unique(groups[rows])):
+                group = group.item()
+                if group in assigned:
+                    continue
+                assigned[group] = bool(count < target)
+                if assigned[group]:
+                    count += int(np.sum(groups[rows] == group))
+        in_a = np.array([assigned[group.item()] for group in groups])
+    part_a, part_b = np.flatnonzero(in_a), np.flatnonzero(~in_a)
+    for label in CLASSES:
+        if np.sum(y[part_a] == label) < 2 or np.sum(y[part_b] == label) < 2:
+            raise ValueError(f"Découpage insuffisant pour la classe {label} : il faut au moins 2 traces de chaque côté")
+    return part_a, part_b
+
+
 class ChanceConstrainedClassifier:
     """Classifieur linéaire, y dans {+1 attaque, -1 normal}.
 
@@ -44,6 +80,9 @@ class ChanceConstrainedClassifier:
     - "class" : min ½‖w‖² + C(ξ₊ + ξ₋), y(wᵀμ_y + b) >= 1 - ξ_y + κ‖L_yᵀw‖ pour chaque classe ;
     - "point" : y_i(wᵀx_i + b) >= 1 - ξ_i + κ‖L_{y_i}ᵀw‖ pour chaque trace ;
     - "hybrid" : hinge par trace plus le bloc "class", objectif ½‖w‖² + C Σ ξ_i + C(ξ₊ + ξ₋) ;
+    - "class_cal" : direction apprise par "class" sur une partie A, seuil et échelle calibrés sur la partie B,
+      indépendante. Avec u = wᵀx sur B, a_y et s_y (ddof=1) par classe : delta_ho = (a₊-a₋)/(s₊+s₋).
+      Faisable si et seulement si delta_ho > κ. Sinon degenere_ est vrai et w = 0, b = 0, sans exception ;
     - "ls" : LS-PSVC, DÉFINITION PROVISOIRE (D8), à remplacer par celle du cours :
       min ½‖w‖² + (γ/2) Σ_i [(1 - y_i(wᵀx_i + b))² + wᵀΣ_{y_i}w], résolu en forme fermée.
 
@@ -57,7 +96,7 @@ class ChanceConstrainedClassifier:
     `allow_inaccurate=True` accepte le statut optimal_inaccurate, pour les analyses de sensibilité seulement.
     """
 
-    def __init__(self, mode="class", C=1.0, p=0.9, kappa_rule="gaussian", kappa=None, ridge_c=DEFAULT_RIDGE_C, gamma=1.0, allow_inaccurate=False):
+    def __init__(self, mode="class", C=1.0, p=0.9, kappa_rule="gaussian", kappa=None, ridge_c=DEFAULT_RIDGE_C, gamma=1.0, allow_inaccurate=False, fit_fraction=0.5, seed=0):
         if mode not in MODES:
             raise ValueError(f"Mode inconnu : {mode!r} (attendus : {', '.join(MODES)})")
         if kappa_rule not in KAPPA_RULES:
@@ -69,6 +108,8 @@ class ChanceConstrainedClassifier:
         self.ridge_c = ridge_c
         self.gamma = gamma
         self.allow_inaccurate = allow_inaccurate
+        self.fit_fraction = fit_fraction
+        self.seed = seed
         if kappa is None:
             kappa = kappa_gauss(p) if kappa_rule == "gaussian" else kappa_cantelli(p)
         self.kappa = kappa
@@ -149,11 +190,43 @@ class ChanceConstrainedClassifier:
         quadratic = sum(np.sum(y == label) * (w @ self.Sigma_[label] @ w) for label in CLASSES)
         return 0.5 * w @ w + 0.5 * self.gamma * (residuals @ residuals + quadratic)
 
-    def fit(self, X, y):
+    def _fit_calibrated(self, X, y, groups):
+        part_a, part_b = stratified_split(y, self.fit_fraction, self.seed, groups)
+        self.split_ = (part_a, part_b)
+        direction = ChanceConstrainedClassifier(
+            "class", C=self.C, p=self.p, kappa_rule=self.kappa_rule, kappa=self.kappa,
+            ridge_c=self.ridge_c, allow_inaccurate=self.allow_inaccurate,
+        ).fit(X[part_a], y[part_a])
+        self.w_a_, self.b_a_ = direction.w_, direction.b_
+        self.status_ = direction.status_
+        self.solve_time_ = direction.solve_time_
+        projection = X[part_b] @ direction.w_
+        labels = y[part_b]
+        a_pos, a_neg = projection[labels == 1].mean(), projection[labels == -1].mean()
+        s_pos, s_neg = projection[labels == 1].std(ddof=1), projection[labels == -1].std(ddof=1)
+        spread = s_pos + s_neg
+        self.delta_ho_ = float((a_pos - a_neg) / spread) if spread > 0 else 0.0
+        self.degenere_ = not self.delta_ho_ > self.kappa
+        self.xi_ = {label: 0.0 for label in CLASSES}
+        if self.degenere_:
+            self.w_, self.b_ = np.zeros(X.shape[1]), 0.0
+        else:
+            # Marge de 1 pour les deux classes au niveau κ.
+            offset = -(a_pos + a_neg) / 2 + self.kappa * (s_pos - s_neg) / 2
+            gain = (a_pos - a_neg) / 2 - self.kappa * spread / 2
+            self.w_, self.b_ = direction.w_ / gain, float(offset / gain)
+        self.objective_ = float(0.5 * self.w_ @ self.w_)
+        return self
+
+    def fit(self, X, y, groups=None):
         X = X.toarray() if issparse(X) else np.asarray(X, dtype=float)
         y = np.asarray(y)
         if set(np.unique(y)) != set(CLASSES):
             raise ValueError("y doit contenir exactement les classes -1 et +1")
+        if self.mode == "class_cal":
+            return self._fit_calibrated(X, y, groups)
+        if groups is not None:
+            raise ValueError("groups ne sert qu'au mode class_cal")
         if self.mode != "svc":
             self._fit_moments(X, y)
 
@@ -192,8 +265,8 @@ class ChanceConstrainedClassifier:
     def margin_satisfaction(self, X, y):
         """Renvoie {classe : S_y}, S_y = fraction des traces de y telles que y(wᵀx + b) >= 1 - ξ_y (D7).
 
-        class et hybrid utilisent leur ξ_y appris. svc, point et ls n'ont pas de ξ_y de classe : on
-        prend ξ_y = 0, S_y mesure alors la marge dure.
+        class et hybrid utilisent leur ξ_y appris. svc, point, ls et class_cal n'ont pas de ξ_y de classe
+        appris : on prend ξ_y = 0, S_y mesure alors la marge dure.
         """
         y = np.asarray(y)
         scores = self.decision_function(X)
