@@ -50,10 +50,13 @@ def cv_groups(meta):
     return np.where(is_normal, meta["trace_id"], meta["dossier"])
 
 
-def cv_splits(meta, seed):
-    groups = cv_groups(meta)
+def group_splits(meta, groups, seed):
     splitter = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=seed)
     return list(splitter.split(np.zeros(len(meta)), meta["classe"], groups))
+
+
+def cv_splits(meta, seed):
+    return group_splits(meta, cv_groups(meta), seed)
 
 
 def fit_recording_warnings(model, X, y):

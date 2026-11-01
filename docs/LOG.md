@@ -34,3 +34,20 @@
 - Sensibilité, nul : augmenter max_iter ne change presque pas LogisticRegression, qui converge à 20000. LinearSVC ne converge toujours pas partout à 100000 (5/5 plis à n=3, 2/5 à n=5, 1/5 à n=7).
 - Sensibilité, à noter : class_weight=None réduit le FPR de RandomForest en CV (0,001 contre 0,041 à n=3) et baisse sa balanced accuracy. Ces variantes ne sont pas évaluées au test.
 - Anomalie : à configuration égale, le FPR de CV est nettement plus bas que le FPR de test de l'étape 3 (LogisticRegression n=3 : 0,060 contre 0,182). Cause non établie. Pistes : écart de distribution entre les normales du train et de validation, et features sélectionnées sur tout le train.
+
+## Étape 3c — Diagnostic des normales, train seulement (2026-11-01)
+
+- Dépôt : `git init` et commit `4ff4291` « Étapes 0 à 3b », sans push. `seal_log.jsonl` reste à 6 lignes, `seal.load_test` n'est pas appelé.
+- Observé, doublons : 75 traces Normal sur 833 appartiennent à 22 groupes de contenus strictement identiques. Au q90, le plus proche voisin Normal a un Jaccard de 1,000 sur les features retenues, pour n = 3, 5, 7.
+- Observé, similarité : les composantes restent petites (au plus 37 traces, 4,4 %), la CV a donc été faite pour tous les tau. Le FPR de CV augmente modérément avec le groupement dans la plupart des cas (LogisticRegression n=3 : 0,060, 0,067, 0,080), mais les écarts restent de l'ordre de l'écart-type entre plis, et il baisse dans un cas (LogisticRegression n=7, tau=0,9).
+- Défavorable ou nul : ce groupement ne ramène pas le FPR de CV au FPR de test connu pour LogisticRegression (n=3 : 0,080 contre 0,182). Le diagnostic ne suffit donc pas à rendre compte de l'écart, sans que cela exclue un rôle partiel.
+- Observé, courbe d'apprentissage : le FPR baisse quand la fraction de normales augmente, surtout pour LogisticRegression (n=3 : 0,140 à 0,060). RandomForest varie peu à n=3 et n=5.
+- Non testé : la cause de l'écart CV/test, la présence de doublons entre train et test, l'effet de la sélection des features faite sur tout le train (corrigé à l'étape 7).
+
+## Étape 3c — Résumé et décision D11 (2026-11-01)
+
+- Doublons : 75 traces Normal sur 833, en 22 groupes de contenus exactement identiques.
+- CV groupée par similarité : hausse du FPR dans la marge d'un écart-type par pli de la configuration groupée, dans les 12 cas. Par rapport à l'écart-type de la référence (groupes = trace), 2 cas dépassent de très peu : LogisticRegression à tau=0,7 pour n=3 (+0,0205 pour 0,0190) et n=7 (+0,0216 pour 0,0206). Un cas baisse (LogisticRegression n=7, tau=0,9).
+- Courbe d'apprentissage : le FPR baisse de moins en moins vite quand la fraction de normales augmente. La courbe s'aplatit sans atteindre de plateau net pour LogisticRegression (n=5 : 0,082, 0,064, 0,047 de 50 % à 100 %).
+- Cause de l'écart entre le FPR de CV et le FPR de test : NON établie.
+- Décision D11 (provisoire) : scinder les normales de validation en une moitié d'exploration et une moitié scellée, seed fixée d'avance, à implémenter à l'étape 7.

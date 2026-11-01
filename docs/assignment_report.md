@@ -120,3 +120,87 @@ Contrôle : la configuration de l'étape 3 reproduit `results_cv.csv` (écart ma
 | 7 | RandomForest | balanced | l1 | defaut_etape3 | 0.556 ± 0.034 | 0.992 ± 0.012 | 0.199 ± 0.048 | 0.931 ± 0.023 | 0.461 ± 0.146 | 0.193 ± 0.093 | 0/5 |
 | 7 | RandomForest | None | raw | defaut_etape3 | 0.515 ± 0.041 | 0.952 ± 0.020 | 0.078 ± 0.035 | 0.969 ± 0.014 | 0.827 ± 0.223 | 0.344 ± 0.168 | 0/5 |
 | 7 | RandomForest | None | l1 | defaut_etape3 | 0.519 ± 0.011 | 0.950 ± 0.027 | 0.080 ± 0.036 | 0.967 ± 0.015 | 0.817 ± 0.216 | 0.314 ± 0.173 | 0/5 |
+
+## Diagnostic des normales (train seulement)
+
+Train seulement : `seal.load_test` n'est pas appelé. Les FPR de test ci-dessous sont recopiés de `outputs/baselines/results_test.csv`, pour référence seulement. Aucun choix n'en découle.
+
+Biais connu : les features ont été sélectionnées sur tout le train avant le découpage, ce qui rend ces scores optimistes (corrigé à l'étape 7).
+
+La similarité porte sur la présence ou l'absence des features retenues, pas sur la trace complète.
+
+### A. Doublons et plus proches voisins
+
+833 traces Normal, 780 contenus distincts, 22 groupe(s) de doublons exacts, 75 trace(s) concernée(s).
+
+| n | Comparaison | Traces | q50 | q90 | q99 |
+| --- | --- | --- | --- | --- | --- |
+| 3 | normal_vs_normal | 833 | 0.603 | 1.000 | 1.000 |
+| 3 | attaque_vs_autre_dossier_famille | 505 | 0.651 | 1.000 | 1.000 |
+| 3 | attaque_vs_normal | 505 | 0.222 | 0.457 | 0.952 |
+| 5 | normal_vs_normal | 833 | 0.505 | 1.000 | 1.000 |
+| 5 | attaque_vs_autre_dossier_famille | 505 | 0.377 | 0.894 | 1.000 |
+| 5 | attaque_vs_normal | 505 | 0.130 | 0.311 | 0.961 |
+| 7 | normal_vs_normal | 833 | 0.438 | 1.000 | 1.000 |
+| 7 | attaque_vs_autre_dossier_famille | 505 | 0.277 | 0.697 | 1.000 |
+| 7 | attaque_vs_normal | 505 | 0.050 | 0.267 | 0.965 |
+
+### B. CV groupée par similarité
+
+| n | Groupes | Groupes Normal | Plus grande composante | CV faite | Modèle | FPR | AUC | Bal-acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3 | trace | 833 | 1 (0.1%) | oui | LogisticRegression | 0.060 ± 0.019 | 0.975 ± 0.010 | 0.641 ± 0.043 |
+| 3 | trace | 833 | 1 (0.1%) | oui | RandomForest | 0.041 ± 0.019 | 0.986 ± 0.009 | 0.673 ± 0.067 |
+| 3 | tau=0.9 | 712 | 8 (1.0%) | oui | LogisticRegression | 0.067 ± 0.021 | 0.977 ± 0.011 | 0.647 ± 0.052 |
+| 3 | tau=0.9 | 712 | 8 (1.0%) | oui | RandomForest | 0.042 ± 0.022 | 0.981 ± 0.018 | 0.665 ± 0.034 |
+| 3 | tau=0.7 | 581 | 37 (4.4%) | oui | LogisticRegression | 0.080 ± 0.040 | 0.973 ± 0.013 | 0.632 ± 0.034 |
+| 3 | tau=0.7 | 581 | 37 (4.4%) | oui | RandomForest | 0.047 ± 0.024 | 0.982 ± 0.017 | 0.671 ± 0.050 |
+| 5 | trace | 833 | 1 (0.1%) | oui | LogisticRegression | 0.047 ± 0.021 | 0.980 ± 0.011 | 0.639 ± 0.024 |
+| 5 | trace | 833 | 1 (0.1%) | oui | RandomForest | 0.036 ± 0.018 | 0.975 ± 0.012 | 0.629 ± 0.070 |
+| 5 | tau=0.9 | 723 | 10 (1.2%) | oui | LogisticRegression | 0.056 ± 0.023 | 0.976 ± 0.006 | 0.655 ± 0.042 |
+| 5 | tau=0.9 | 723 | 10 (1.2%) | oui | RandomForest | 0.037 ± 0.014 | 0.972 ± 0.007 | 0.629 ± 0.040 |
+| 5 | tau=0.7 | 631 | 28 (3.4%) | oui | LogisticRegression | 0.061 ± 0.010 | 0.976 ± 0.006 | 0.646 ± 0.039 |
+| 5 | tau=0.7 | 631 | 28 (3.4%) | oui | RandomForest | 0.041 ± 0.022 | 0.971 ± 0.010 | 0.623 ± 0.028 |
+| 7 | trace | 833 | 1 (0.1%) | oui | LogisticRegression | 0.073 ± 0.021 | 0.978 ± 0.009 | 0.607 ± 0.021 |
+| 7 | trace | 833 | 1 (0.1%) | oui | RandomForest | 0.199 ± 0.051 | 0.932 ± 0.024 | 0.566 ± 0.035 |
+| 7 | tau=0.9 | 736 | 8 (1.0%) | oui | LogisticRegression | 0.068 ± 0.027 | 0.980 ± 0.011 | 0.628 ± 0.031 |
+| 7 | tau=0.9 | 736 | 8 (1.0%) | oui | RandomForest | 0.215 ± 0.047 | 0.933 ± 0.013 | 0.542 ± 0.038 |
+| 7 | tau=0.7 | 653 | 28 (3.4%) | oui | LogisticRegression | 0.095 ± 0.043 | 0.968 ± 0.024 | 0.616 ± 0.031 |
+| 7 | tau=0.7 | 653 | 28 (3.4%) | oui | RandomForest | 0.228 ± 0.066 | 0.921 ± 0.022 | 0.553 ± 0.044 |
+| 3 | test connu (référence) | | | | LogisticRegression | 0.182 | non disponible | 0.617 |
+| 3 | test connu (référence) | | | | RandomForest | 0.096 | non disponible | 0.660 |
+| 5 | test connu (référence) | | | | LogisticRegression | 0.165 | non disponible | 0.667 |
+| 5 | test connu (référence) | | | | RandomForest | 0.087 | non disponible | 0.590 |
+| 7 | test connu (référence) | | | | LogisticRegression | 0.186 | non disponible | 0.607 |
+| 7 | test connu (référence) | | | | RandomForest | 0.276 | non disponible | 0.549 |
+
+### C. Courbe d'apprentissage des Normal (groupes = trace)
+
+| n | Modèle | Fraction | Normales d'entraînement (moy.) | FPR | AUC |
+| --- | --- | --- | --- | --- | --- |
+| 3 | LogisticRegression | 0.25 | 166 | 0.140 ± 0.038 | 0.956 ± 0.018 |
+| 3 | LogisticRegression | 0.5 | 333 | 0.084 ± 0.028 | 0.970 ± 0.013 |
+| 3 | LogisticRegression | 0.75 | 499 | 0.070 ± 0.024 | 0.973 ± 0.011 |
+| 3 | LogisticRegression | 1.0 | 666 | 0.060 ± 0.019 | 0.975 ± 0.010 |
+| 3 | RandomForest | 0.25 | 166 | 0.061 ± 0.024 | 0.980 ± 0.009 |
+| 3 | RandomForest | 0.5 | 333 | 0.047 ± 0.019 | 0.983 ± 0.009 |
+| 3 | RandomForest | 0.75 | 499 | 0.043 ± 0.018 | 0.985 ± 0.008 |
+| 3 | RandomForest | 1.0 | 666 | 0.041 ± 0.019 | 0.986 ± 0.009 |
+| 5 | LogisticRegression | 0.25 | 166 | 0.138 ± 0.032 | 0.958 ± 0.019 |
+| 5 | LogisticRegression | 0.5 | 333 | 0.082 ± 0.026 | 0.969 ± 0.018 |
+| 5 | LogisticRegression | 0.75 | 499 | 0.064 ± 0.027 | 0.977 ± 0.013 |
+| 5 | LogisticRegression | 1.0 | 666 | 0.047 ± 0.021 | 0.980 ± 0.011 |
+| 5 | RandomForest | 0.25 | 166 | 0.044 ± 0.016 | 0.970 ± 0.013 |
+| 5 | RandomForest | 0.5 | 333 | 0.038 ± 0.014 | 0.972 ± 0.012 |
+| 5 | RandomForest | 0.75 | 499 | 0.038 ± 0.012 | 0.973 ± 0.012 |
+| 5 | RandomForest | 1.0 | 666 | 0.036 ± 0.018 | 0.975 ± 0.012 |
+| 7 | LogisticRegression | 0.25 | 166 | 0.179 ± 0.049 | 0.952 ± 0.013 |
+| 7 | LogisticRegression | 0.5 | 333 | 0.103 ± 0.023 | 0.972 ± 0.006 |
+| 7 | LogisticRegression | 0.75 | 499 | 0.083 ± 0.027 | 0.976 ± 0.008 |
+| 7 | LogisticRegression | 1.0 | 666 | 0.073 ± 0.021 | 0.978 ± 0.009 |
+| 7 | RandomForest | 0.25 | 166 | 0.285 ± 0.059 | 0.913 ± 0.036 |
+| 7 | RandomForest | 0.5 | 333 | 0.239 ± 0.049 | 0.926 ± 0.025 |
+| 7 | RandomForest | 0.75 | 499 | 0.208 ± 0.048 | 0.931 ± 0.025 |
+| 7 | RandomForest | 1.0 | 666 | 0.199 ± 0.051 | 0.932 ± 0.024 |
+
+Ces tables décrivent ce qui est observé. Elles ne testent aucune cause de l'écart entre le FPR de CV et le FPR de test.
