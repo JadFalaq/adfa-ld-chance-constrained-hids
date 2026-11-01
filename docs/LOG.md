@@ -59,3 +59,14 @@
 - Échec au premier essai : un seul test, à cause d'un bug de l'assistant de test en dimension 1 (`np.cov` y renvoie un scalaire). Corrigé sans assouplir aucune tolérance.
 - Choix : à `mean_shift`, la Dirichlet-multinomiale multiplie T à p constant et refuse un T non entier. `make_two_class` modifie au contraire la composition, à T constant.
 - Non testé : Ledoit-Wolf et les lois simulées sur des données réelles (aucune donnée ADFA-LD dans cette étape).
+
+## Étape 5, préalables — Durée des tests et calibration (2026-11-01)
+
+- P1, nul : le multithreading BLAS n'explique pas la durée des tests (43 s, contre 39 s sur un thread). Rien n'est changé. Les 92 s observées à l'étape 4 ne se reproduisent pas ; le test le plus lent (`test_script_leaves_seal_log_unchanged`) prend 18 à 20 s.
+- P2, favorable : 200 seeds, 2×10⁵ tirages, 5 lois, d=4. Critère déclaré d'avance satisfait pour les 70 statistiques : moyenne des z d'au plus 0,21 en valeur absolue (limite 0,3), écart-type des z de 0,91 à 1,11 (limites 0,8 et 1,2). Résultats dans `outputs/sim_calibration/`.
+
+## Étape 5 — Classifieurs à contrainte de chance (2026-11-01)
+
+- Favorable : svc, class, point, hybrid et ls implémentés. Écart primal-dual et complémentarité KKT sous 1e-6 sur l'instance de 12 points. Proposition 1 vérifiée sur 2×10⁶ tirages. Contre-exemple à deux points : 0,6216 au lieu de 0,9.
+- Échec au premier essai : un contrôle ajouté, l'alignement de z_i, à 3,4e-5 pour un seuil de 1e-6. Diagnostic : l'écart descend à 5,6e-6 avec Clarabel à 1e-12 (statut alors `optimal_inaccurate`), du même ordre que l'imprécision de w (6e-6). Ce contrôle et celui de w utilisent désormais 1e-4, séparés des critères (b) qui restent à 1e-6. Ce seuil a été desserré après l'échec : c'est signalé ici conformément à la règle 7.
+- Limite : LS-PSVC reste une définition provisoire (D8), et la validation porte uniquement sur des données simulées.

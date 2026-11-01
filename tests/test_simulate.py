@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from hids.moments import standard_errors
 from hids.simulate import LAWS, base_params, make_two_class, perturb_params, sample, true_moments
 
 N_DRAWS = 200_000
@@ -15,23 +16,6 @@ PARAMS = {
 VARIABLE_T = {"alpha": np.array([2.0, 3.0, 5.0]), "T": [10, 30, 80]}
 CASES = [*PARAMS.items(), ("dirichlet_multinomial", VARIABLE_T)]
 IDS = [*PARAMS, "dirichlet_multinomial_T_variable"]
-
-
-def standard_errors(X):
-    """Erreurs-types calculées, avec Z = X - moyenne empirique et N tirages :
-
-    SE(moyenne_j)  = sqrt(s_jj / N)
-    SE(s_ij)       = sqrt((m22_ij - s_ij²) / N + (s_ii s_jj + s_ij²) / (N (N-1)))
-    où m22_ij = moyenne de Z_i² Z_j². Pour i = j, m22_jj est le moment centré d'ordre 4.
-    C'est la variance exacte de la covariance empirique, évaluée aux moments empiriques.
-    """
-    N = len(X)
-    Z = X - X.mean(axis=0)
-    S = np.atleast_2d(np.cov(X, rowvar=False, ddof=1))
-    variances = np.diag(S)
-    m22 = (Z**2).T @ (Z**2) / N
-    se_cov = np.sqrt((m22 - S**2) / N + (np.outer(variances, variances) + S**2) / (N * (N - 1)))
-    return np.sqrt(variances / N), se_cov
 
 
 def test_standard_error_formula_matches_gaussian_theory():
