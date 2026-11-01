@@ -51,3 +51,11 @@
 - Courbe d'apprentissage : le FPR baisse de moins en moins vite quand la fraction de normales augmente. La courbe s'aplatit sans atteindre de plateau net pour LogisticRegression (n=5 : 0,082, 0,064, 0,047 de 50 % à 100 %).
 - Cause de l'écart entre le FPR de CV et le FPR de test : NON établie.
 - Décision D11 (provisoire) : scinder les normales de validation en une moitié d'exploration et une moitié scellée, seed fixée d'avance, à implémenter à l'étape 7.
+
+## Étape 4 — Simulateur de comptes et moments (2026-11-01)
+
+- Favorable : avec 2×10⁵ tirages, les moyennes et les covariances empiriques des 5 lois, plus Dirichlet-multinomiale à T variable, restent à moins de 5 erreurs-types calculées des valeurs théoriques (seed 42).
+- Vérifié : variance NB2, moments ZINB, formules Dirichlet-multinomiales, rang au plus d-1 à T fixé, rang au plus n-1 si n < d, borne ridge 1 + d/c (atteinte en rang 1), Ledoit-Wolf définie positive.
+- Échec au premier essai : un seul test, à cause d'un bug de l'assistant de test en dimension 1 (`np.cov` y renvoie un scalaire). Corrigé sans assouplir aucune tolérance.
+- Choix : à `mean_shift`, la Dirichlet-multinomiale multiplie T à p constant et refuse un T non entier. `make_two_class` modifie au contraire la composition, à T constant.
+- Non testé : Ledoit-Wolf et les lois simulées sur des données réelles (aucune donnée ADFA-LD dans cette étape).
