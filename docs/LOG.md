@@ -298,3 +298,637 @@
 - Limite V5 : class+cantelli et une grande partie de class+gaussian sont dégénérés à p=0,90. Seul svc donne des pertes interprétables ici.
 - P2 de l'étape 6 : le test (k) passe, mais à p=0,90 le w appris est dégénéré (norme de l'ordre de 1e-8). Il ne prouve la garantie qu'à p=0,80.
 - v1 : non interprétable hors p = 0,80, cause : indice de séparation inférieur au seuil de faisabilité (voir étape 6b).
+
+## Étape 6b — Monte Carlo grille v2 (2026-11-01)
+
+- Exécution : 17280 ajustements, 28 non optimaux, 90 s sur 8 processus. C = 100, ridge_c = 1e-3. Critères déclarés d'avance, non modifiés.
+- Cibles non atteignables (cellules sautées) : negbin_r2 d=5 delta*=3.5, negbin_r2 d=5 delta*=5.5, negbin_r5 d=5 delta*=5.5, zinb d=5 delta*=3.5, zinb d=5 delta*=5.5, zinb d=20 delta*=5.5.
+- F (faisabilité), respecté : class+cantelli 0,9 à 1,1 : 333/821; class+cantelli < 0,9 : 2400/2400; class+cantelli >= 1,1 : 0/3238; class+gaussian >= 1,1 : 0/6473. Détail par cellule dans `outputs/montecarlo/verdict_f_cellules.csv`. Cellules :
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 15/28
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 17/29
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 4/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 10/29
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 16/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/29
+  - class+cantelli, gaussian, d=5, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 17/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/29
+  - class+cantelli, gaussian, d=20, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 8/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 10/30
+  - class+gaussian, gaussian, d=20, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, gaussian, d=20, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, gaussian, d=20, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=5, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 16/30
+  - class+gaussian, negbin_r2, d=5, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=5, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=5, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=5, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=5, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/29
+  - class+cantelli, negbin_r2, d=5, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 14/29
+  - class+gaussian, negbin_r2, d=5, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=5, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=5, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=5, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=5, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 8/27
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 12/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 12/28
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/29
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 13/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 13/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 11/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 14/27
+  - class+gaussian, negbin_r5, d=5, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=5, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=5, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/29
+  - class+cantelli, negbin_r5, d=5, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 11/30
+  - class+gaussian, negbin_r5, d=5, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=5, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=5, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 7/29
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 12/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 12/29
+  - class+gaussian, poisson, d=5, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, poisson, d=5, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, poisson, d=5, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/29
+  - class+cantelli, poisson, d=5, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 17/30
+  - class+gaussian, poisson, d=5, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, poisson, d=5, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, poisson, d=5, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 6/30
+  - class+gaussian, poisson, d=20, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, poisson, d=20, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, poisson, d=20, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 10/30
+  - class+gaussian, poisson, d=20, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, poisson, d=20, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, poisson, d=20, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/29
+  - class+cantelli, zinb, d=5, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 8/30
+  - class+gaussian, zinb, d=5, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, zinb, d=5, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, zinb, d=5, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, zinb, d=5, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, zinb, d=5, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, zinb, d=5, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 19/29
+  - class+gaussian, zinb, d=5, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, zinb, d=5, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, zinb, d=5, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, zinb, d=5, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, zinb, d=5, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=200, p=0.8, delta*=2 : ratio 1.000, dégénérées 7/28
+  - class+gaussian, zinb, d=20, N=200, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=200, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, zinb, d=20, N=200, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=200, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, zinb, d=20, N=200, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=833, p=0.8, delta*=2 : ratio 1.000, dégénérées 14/29
+  - class+gaussian, zinb, d=20, N=833, p=0.8, delta*=2 : ratio 2.376, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=833, p=0.9, delta*=2 : ratio 0.667, dégénérées 30/30
+  - class+gaussian, zinb, d=20, N=833, p=0.9, delta*=2 : ratio 1.561, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=833, p=0.95, delta*=2 : ratio 0.459, dégénérées 30/30
+  - class+gaussian, zinb, d=20, N=833, p=0.95, delta*=2 : ratio 1.216, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/29
+  - class+gaussian, gaussian, d=20, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, gaussian, d=20, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/29
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=5, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=5, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=5, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=5, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=5, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=5, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=5, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, poisson, d=5, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, poisson, d=5, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, poisson, d=20, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, poisson, d=20, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=200, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, zinb, d=20, N=200, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=200, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, zinb, d=20, N=200, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=200, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, zinb, d=20, N=200, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=833, p=0.8, delta*=3.5 : ratio 1.750, dégénérées 0/30
+  - class+gaussian, zinb, d=20, N=833, p=0.8, delta*=3.5 : ratio 4.159, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=833, p=0.9, delta*=3.5 : ratio 1.167, dégénérées 0/30
+  - class+gaussian, zinb, d=20, N=833, p=0.9, delta*=3.5 : ratio 2.731, dégénérées 0/30
+  - class+cantelli, zinb, d=20, N=833, p=0.95, delta*=3.5 : ratio 0.803, dégénérées 30/30
+  - class+gaussian, zinb, d=20, N=833, p=0.95, delta*=3.5 : ratio 2.128, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=5, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=5, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, dirichlet_multinomial, d=20, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, dirichlet_multinomial, d=20, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, gaussian, d=5, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, gaussian, d=5, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, gaussian, d=20, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, gaussian, d=20, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, negbin_r2, d=20, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, negbin_r2, d=20, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=5, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=5, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, negbin_r20, d=20, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, negbin_r20, d=20, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, negbin_r5, d=20, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, negbin_r5, d=20, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, poisson, d=5, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, poisson, d=5, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=200, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=200, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=200, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=200, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.8, delta*=5.5 : ratio 2.750, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=833, p=0.8, delta*=5.5 : ratio 6.535, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.9, delta*=5.5 : ratio 1.833, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=833, p=0.9, delta*=5.5 : ratio 4.292, dégénérées 0/30
+  - class+cantelli, poisson, d=20, N=833, p=0.95, delta*=5.5 : ratio 1.262, dégénérées 0/30
+  - class+gaussian, poisson, d=20, N=833, p=0.95, delta*=5.5 : ratio 3.344, dégénérées 0/30
+- V1 (gaussien), respecté sur 72/72 cellules :
+  - delta*=2, d=5, N=200, p=0.8, S_minus : S=0.8005, seuil 0.75
+  - delta*=2, d=5, N=200, p=0.9, S_minus : S=0.8986, seuil 0.85
+  - delta*=2, d=5, N=200, p=0.95, S_minus : S=0.9476, seuil 0.90
+  - delta*=2, d=5, N=833, p=0.8, S_minus : S=0.8001, seuil 0.78
+  - delta*=2, d=5, N=833, p=0.9, S_minus : S=0.9003, seuil 0.88
+  - delta*=2, d=5, N=833, p=0.95, S_minus : S=0.9501, seuil 0.93
+  - delta*=2, d=20, N=200, p=0.8, S_minus : S=0.7979, seuil 0.75
+  - delta*=2, d=20, N=200, p=0.9, S_minus : S=0.8945, seuil 0.85
+  - delta*=2, d=20, N=200, p=0.95, S_minus : S=0.9435, seuil 0.90
+  - delta*=2, d=20, N=833, p=0.8, S_minus : S=0.7985, seuil 0.78
+  - delta*=2, d=20, N=833, p=0.9, S_minus : S=0.8980, seuil 0.88
+  - delta*=2, d=20, N=833, p=0.95, S_minus : S=0.9483, seuil 0.93
+  - delta*=3.5, d=5, N=200, p=0.8, S_minus : S=0.8059, seuil 0.75
+  - delta*=3.5, d=5, N=200, p=0.9, S_minus : S=0.9034, seuil 0.85
+  - delta*=3.5, d=5, N=200, p=0.95, S_minus : S=0.9516, seuil 0.90
+  - delta*=3.5, d=5, N=833, p=0.8, S_minus : S=0.8035, seuil 0.78
+  - delta*=3.5, d=5, N=833, p=0.9, S_minus : S=0.9020, seuil 0.88
+  - delta*=3.5, d=5, N=833, p=0.95, S_minus : S=0.9510, seuil 0.93
+  - delta*=3.5, d=20, N=200, p=0.8, S_minus : S=0.7907, seuil 0.75
+  - delta*=3.5, d=20, N=200, p=0.9, S_minus : S=0.8914, seuil 0.85
+  - delta*=3.5, d=20, N=200, p=0.95, S_minus : S=0.9431, seuil 0.90
+  - delta*=3.5, d=20, N=833, p=0.8, S_minus : S=0.7973, seuil 0.78
+  - delta*=3.5, d=20, N=833, p=0.9, S_minus : S=0.8983, seuil 0.88
+  - delta*=3.5, d=20, N=833, p=0.95, S_minus : S=0.9485, seuil 0.93
+  - delta*=5.5, d=5, N=200, p=0.8, S_minus : S=0.7959, seuil 0.75
+  - delta*=5.5, d=5, N=200, p=0.9, S_minus : S=0.8969, seuil 0.85
+  - delta*=5.5, d=5, N=200, p=0.95, S_minus : S=0.9477, seuil 0.90
+  - delta*=5.5, d=5, N=833, p=0.8, S_minus : S=0.7996, seuil 0.78
+  - delta*=5.5, d=5, N=833, p=0.9, S_minus : S=0.9007, seuil 0.88
+  - delta*=5.5, d=5, N=833, p=0.95, S_minus : S=0.9504, seuil 0.93
+  - delta*=5.5, d=20, N=200, p=0.8, S_minus : S=0.7971, seuil 0.75
+  - delta*=5.5, d=20, N=200, p=0.9, S_minus : S=0.8965, seuil 0.85
+  - delta*=5.5, d=20, N=200, p=0.95, S_minus : S=0.9469, seuil 0.90
+  - delta*=5.5, d=20, N=833, p=0.8, S_minus : S=0.7974, seuil 0.78
+  - delta*=5.5, d=20, N=833, p=0.9, S_minus : S=0.8973, seuil 0.88
+  - delta*=5.5, d=20, N=833, p=0.95, S_minus : S=0.9482, seuil 0.93
+  - delta*=2, d=5, N=200, p=0.8, S_plus : S=0.7946, seuil 0.75
+  - delta*=2, d=5, N=200, p=0.9, S_plus : S=0.8968, seuil 0.85
+  - delta*=2, d=5, N=200, p=0.95, S_plus : S=0.9473, seuil 0.90
+  - delta*=2, d=5, N=833, p=0.8, S_plus : S=0.8010, seuil 0.78
+  - delta*=2, d=5, N=833, p=0.9, S_plus : S=0.9012, seuil 0.88
+  - delta*=2, d=5, N=833, p=0.95, S_plus : S=0.9507, seuil 0.93
+  - delta*=2, d=20, N=200, p=0.8, S_plus : S=0.7855, seuil 0.75
+  - delta*=2, d=20, N=200, p=0.9, S_plus : S=0.8853, seuil 0.85
+  - delta*=2, d=20, N=200, p=0.95, S_plus : S=0.9365, seuil 0.90
+  - delta*=2, d=20, N=833, p=0.8, S_plus : S=0.7965, seuil 0.78
+  - delta*=2, d=20, N=833, p=0.9, S_plus : S=0.8966, seuil 0.88
+  - delta*=2, d=20, N=833, p=0.95, S_plus : S=0.9467, seuil 0.93
+  - delta*=3.5, d=5, N=200, p=0.8, S_plus : S=0.8012, seuil 0.75
+  - delta*=3.5, d=5, N=200, p=0.9, S_plus : S=0.8998, seuil 0.85
+  - delta*=3.5, d=5, N=200, p=0.95, S_plus : S=0.9497, seuil 0.90
+  - delta*=3.5, d=5, N=833, p=0.8, S_plus : S=0.7985, seuil 0.78
+  - delta*=3.5, d=5, N=833, p=0.9, S_plus : S=0.8985, seuil 0.88
+  - delta*=3.5, d=5, N=833, p=0.95, S_plus : S=0.9485, seuil 0.93
+  - delta*=3.5, d=20, N=200, p=0.8, S_plus : S=0.7890, seuil 0.75
+  - delta*=3.5, d=20, N=200, p=0.9, S_plus : S=0.8887, seuil 0.85
+  - delta*=3.5, d=20, N=200, p=0.95, S_plus : S=0.9409, seuil 0.90
+  - delta*=3.5, d=20, N=833, p=0.8, S_plus : S=0.7983, seuil 0.78
+  - delta*=3.5, d=20, N=833, p=0.9, S_plus : S=0.8988, seuil 0.88
+  - delta*=3.5, d=20, N=833, p=0.95, S_plus : S=0.9487, seuil 0.93
+  - delta*=5.5, d=5, N=200, p=0.8, S_plus : S=0.8034, seuil 0.75
+  - delta*=5.5, d=5, N=200, p=0.9, S_plus : S=0.9040, seuil 0.85
+  - delta*=5.5, d=5, N=200, p=0.95, S_plus : S=0.9528, seuil 0.90
+  - delta*=5.5, d=5, N=833, p=0.8, S_plus : S=0.7996, seuil 0.78
+  - delta*=5.5, d=5, N=833, p=0.9, S_plus : S=0.8988, seuil 0.88
+  - delta*=5.5, d=5, N=833, p=0.95, S_plus : S=0.9488, seuil 0.93
+  - delta*=5.5, d=20, N=200, p=0.8, S_plus : S=0.7967, seuil 0.75
+  - delta*=5.5, d=20, N=200, p=0.9, S_plus : S=0.8956, seuil 0.85
+  - delta*=5.5, d=20, N=200, p=0.95, S_plus : S=0.9461, seuil 0.90
+  - delta*=5.5, d=20, N=833, p=0.8, S_plus : S=0.7984, seuil 0.78
+  - delta*=5.5, d=20, N=833, p=0.9, S_plus : S=0.8983, seuil 0.88
+  - delta*=5.5, d=20, N=833, p=0.95, S_plus : S=0.9490, seuil 0.93
+- V2 (Cantelli), respecté sur 108/108 cellules :
+  - dirichlet_multinomial, delta*=3.5, d=5, p=0.8, S_minus : S=0.9634, borne 0.9618
+  - dirichlet_multinomial, delta*=3.5, d=5, p=0.9, S_minus : S=0.9944, borne 0.9940
+  - dirichlet_multinomial, delta*=3.5, d=20, p=0.8, S_minus : S=0.9682, borne 0.9668
+  - dirichlet_multinomial, delta*=3.5, d=20, p=0.9, S_minus : S=0.9970, borne 0.9967
+  - gaussian, delta*=3.5, d=5, p=0.8, S_minus : S=0.9774, borne 0.9760
+  - gaussian, delta*=3.5, d=5, p=0.9, S_minus : S=0.9986, borne 0.9984
+  - gaussian, delta*=3.5, d=20, p=0.8, S_minus : S=0.9756, borne 0.9741
+  - gaussian, delta*=3.5, d=20, p=0.9, S_minus : S=0.9984, borne 0.9982
+  - negbin_r2, delta*=3.5, d=20, p=0.8, S_minus : S=0.9666, borne 0.9650
+  - negbin_r2, delta*=3.5, d=20, p=0.9, S_minus : S=0.9958, borne 0.9954
+  - negbin_r20, delta*=3.5, d=5, p=0.8, S_minus : S=0.9683, borne 0.9664
+  - negbin_r20, delta*=3.5, d=5, p=0.9, S_minus : S=0.9963, borne 0.9959
+  - negbin_r20, delta*=3.5, d=20, p=0.8, S_minus : S=0.9722, borne 0.9705
+  - negbin_r20, delta*=3.5, d=20, p=0.9, S_minus : S=0.9973, borne 0.9970
+  - negbin_r5, delta*=3.5, d=5, p=0.8, S_minus : S=0.9646, borne 0.9627
+  - negbin_r5, delta*=3.5, d=5, p=0.9, S_minus : S=0.9947, borne 0.9943
+  - negbin_r5, delta*=3.5, d=20, p=0.8, S_minus : S=0.9719, borne 0.9703
+  - negbin_r5, delta*=3.5, d=20, p=0.9, S_minus : S=0.9969, borne 0.9966
+  - poisson, delta*=3.5, d=5, p=0.8, S_minus : S=0.9717, borne 0.9702
+  - poisson, delta*=3.5, d=5, p=0.9, S_minus : S=0.9968, borne 0.9965
+  - poisson, delta*=3.5, d=20, p=0.8, S_minus : S=0.9734, borne 0.9722
+  - poisson, delta*=3.5, d=20, p=0.9, S_minus : S=0.9977, borne 0.9975
+  - zinb, delta*=3.5, d=20, p=0.8, S_minus : S=0.9657, borne 0.9641
+  - zinb, delta*=3.5, d=20, p=0.9, S_minus : S=0.9952, borne 0.9948
+  - dirichlet_multinomial, delta*=5.5, d=5, p=0.8, S_minus : S=0.9606, borne 0.9585
+  - dirichlet_multinomial, delta*=5.5, d=5, p=0.9, S_minus : S=0.9938, borne 0.9931
+  - dirichlet_multinomial, delta*=5.5, d=5, p=0.95, S_minus : S=0.9998, borne 0.9997
+  - dirichlet_multinomial, delta*=5.5, d=20, p=0.8, S_minus : S=0.9687, borne 0.9667
+  - dirichlet_multinomial, delta*=5.5, d=20, p=0.9, S_minus : S=0.9971, borne 0.9967
+  - dirichlet_multinomial, delta*=5.5, d=20, p=0.95, S_minus : S=1.0000, borne 1.0000
+  - gaussian, delta*=5.5, d=5, p=0.8, S_minus : S=0.9777, borne 0.9762
+  - gaussian, delta*=5.5, d=5, p=0.9, S_minus : S=0.9987, borne 0.9985
+  - gaussian, delta*=5.5, d=5, p=0.95, S_minus : S=1.0000, borne 1.0000
+  - gaussian, delta*=5.5, d=20, p=0.8, S_minus : S=0.9762, borne 0.9751
+  - gaussian, delta*=5.5, d=20, p=0.9, S_minus : S=0.9985, borne 0.9983
+  - gaussian, delta*=5.5, d=20, p=0.95, S_minus : S=1.0000, borne 1.0000
+  - negbin_r2, delta*=5.5, d=20, p=0.8, S_minus : S=0.9683, borne 0.9668
+  - negbin_r2, delta*=5.5, d=20, p=0.9, S_minus : S=0.9957, borne 0.9953
+  - negbin_r2, delta*=5.5, d=20, p=0.95, S_minus : S=0.9998, borne 0.9998
+  - negbin_r20, delta*=5.5, d=5, p=0.8, S_minus : S=0.9685, borne 0.9665
+  - negbin_r20, delta*=5.5, d=5, p=0.9, S_minus : S=0.9961, borne 0.9956
+  - negbin_r20, delta*=5.5, d=5, p=0.95, S_minus : S=0.9999, borne 0.9998
+  - negbin_r20, delta*=5.5, d=20, p=0.8, S_minus : S=0.9716, borne 0.9702
+  - negbin_r20, delta*=5.5, d=20, p=0.9, S_minus : S=0.9972, borne 0.9969
+  - negbin_r20, delta*=5.5, d=20, p=0.95, S_minus : S=0.9999, borne 0.9999
+  - negbin_r5, delta*=5.5, d=20, p=0.8, S_minus : S=0.9697, borne 0.9681
+  - negbin_r5, delta*=5.5, d=20, p=0.9, S_minus : S=0.9965, borne 0.9961
+  - negbin_r5, delta*=5.5, d=20, p=0.95, S_minus : S=0.9999, borne 0.9999
+  - poisson, delta*=5.5, d=5, p=0.8, S_minus : S=0.9705, borne 0.9691
+  - poisson, delta*=5.5, d=5, p=0.9, S_minus : S=0.9967, borne 0.9963
+  - poisson, delta*=5.5, d=5, p=0.95, S_minus : S=0.9999, borne 0.9999
+  - poisson, delta*=5.5, d=20, p=0.8, S_minus : S=0.9738, borne 0.9721
+  - poisson, delta*=5.5, d=20, p=0.9, S_minus : S=0.9977, borne 0.9973
+  - poisson, delta*=5.5, d=20, p=0.95, S_minus : S=1.0000, borne 1.0000
+  - dirichlet_multinomial, delta*=3.5, d=5, p=0.8, S_plus : S=0.9706, borne 0.9694
+  - dirichlet_multinomial, delta*=3.5, d=5, p=0.9, S_plus : S=0.9969, borne 0.9966
+  - dirichlet_multinomial, delta*=3.5, d=20, p=0.8, S_plus : S=0.9662, borne 0.9645
+  - dirichlet_multinomial, delta*=3.5, d=20, p=0.9, S_plus : S=0.9952, borne 0.9947
+  - gaussian, delta*=3.5, d=5, p=0.8, S_plus : S=0.9764, borne 0.9750
+  - gaussian, delta*=3.5, d=5, p=0.9, S_plus : S=0.9986, borne 0.9984
+  - gaussian, delta*=3.5, d=20, p=0.8, S_plus : S=0.9764, borne 0.9750
+  - gaussian, delta*=3.5, d=20, p=0.9, S_plus : S=0.9984, borne 0.9981
+  - negbin_r2, delta*=3.5, d=20, p=0.8, S_plus : S=0.9869, borne 0.9859
+  - negbin_r2, delta*=3.5, d=20, p=0.9, S_plus : S=0.9998, borne 0.9998
+  - negbin_r20, delta*=3.5, d=5, p=0.8, S_plus : S=0.9840, borne 0.9828
+  - negbin_r20, delta*=3.5, d=5, p=0.9, S_plus : S=0.9997, borne 0.9995
+  - negbin_r20, delta*=3.5, d=20, p=0.8, S_plus : S=0.9799, borne 0.9788
+  - negbin_r20, delta*=3.5, d=20, p=0.9, S_plus : S=0.9992, borne 0.9991
+  - negbin_r5, delta*=3.5, d=5, p=0.8, S_plus : S=0.9912, borne 0.9904
+  - negbin_r5, delta*=3.5, d=5, p=0.9, S_plus : S=1.0000, borne 1.0000
+  - negbin_r5, delta*=3.5, d=20, p=0.8, S_plus : S=0.9829, borne 0.9820
+  - negbin_r5, delta*=3.5, d=20, p=0.9, S_plus : S=0.9995, borne 0.9994
+  - poisson, delta*=3.5, d=5, p=0.8, S_plus : S=0.9811, borne 0.9799
+  - poisson, delta*=3.5, d=5, p=0.9, S_plus : S=0.9994, borne 0.9993
+  - poisson, delta*=3.5, d=20, p=0.8, S_plus : S=0.9788, borne 0.9778
+  - poisson, delta*=3.5, d=20, p=0.9, S_plus : S=0.9989, borne 0.9988
+  - zinb, delta*=3.5, d=20, p=0.8, S_plus : S=0.9869, borne 0.9860
+  - zinb, delta*=3.5, d=20, p=0.9, S_plus : S=0.9999, borne 0.9998
+  - dirichlet_multinomial, delta*=5.5, d=5, p=0.8, S_plus : S=0.9680, borne 0.9667
+  - dirichlet_multinomial, delta*=5.5, d=5, p=0.9, S_plus : S=0.9958, borne 0.9954
+  - dirichlet_multinomial, delta*=5.5, d=5, p=0.95, S_plus : S=0.9998, borne 0.9998
+  - dirichlet_multinomial, delta*=5.5, d=20, p=0.8, S_plus : S=0.9647, borne 0.9632
+  - dirichlet_multinomial, delta*=5.5, d=20, p=0.9, S_plus : S=0.9937, borne 0.9933
+  - dirichlet_multinomial, delta*=5.5, d=20, p=0.95, S_plus : S=0.9996, borne 0.9995
+  - gaussian, delta*=5.5, d=5, p=0.8, S_plus : S=0.9764, borne 0.9747
+  - gaussian, delta*=5.5, d=5, p=0.9, S_plus : S=0.9985, borne 0.9982
+  - gaussian, delta*=5.5, d=5, p=0.95, S_plus : S=1.0000, borne 1.0000
+  - gaussian, delta*=5.5, d=20, p=0.8, S_plus : S=0.9767, borne 0.9754
+  - gaussian, delta*=5.5, d=20, p=0.9, S_plus : S=0.9985, borne 0.9984
+  - gaussian, delta*=5.5, d=20, p=0.95, S_plus : S=1.0000, borne 1.0000
+  - negbin_r2, delta*=5.5, d=20, p=0.8, S_plus : S=0.9876, borne 0.9868
+  - negbin_r2, delta*=5.5, d=20, p=0.9, S_plus : S=0.9999, borne 0.9998
+  - negbin_r2, delta*=5.5, d=20, p=0.95, S_plus : S=1.0000, borne 1.0000
+  - negbin_r20, delta*=5.5, d=5, p=0.8, S_plus : S=0.9848, borne 0.9836
+  - negbin_r20, delta*=5.5, d=5, p=0.9, S_plus : S=0.9997, borne 0.9997
+  - negbin_r20, delta*=5.5, d=5, p=0.95, S_plus : S=1.0000, borne 1.0000
+  - negbin_r20, delta*=5.5, d=20, p=0.8, S_plus : S=0.9797, borne 0.9785
+  - negbin_r20, delta*=5.5, d=20, p=0.9, S_plus : S=0.9991, borne 0.9990
+  - negbin_r20, delta*=5.5, d=20, p=0.95, S_plus : S=1.0000, borne 1.0000
+  - negbin_r5, delta*=5.5, d=20, p=0.8, S_plus : S=0.9840, borne 0.9828
+  - negbin_r5, delta*=5.5, d=20, p=0.9, S_plus : S=0.9996, borne 0.9995
+  - negbin_r5, delta*=5.5, d=20, p=0.95, S_plus : S=1.0000, borne 1.0000
+  - poisson, delta*=5.5, d=5, p=0.8, S_plus : S=0.9804, borne 0.9789
+  - poisson, delta*=5.5, d=5, p=0.9, S_plus : S=0.9993, borne 0.9991
+  - poisson, delta*=5.5, d=5, p=0.95, S_plus : S=1.0000, borne 1.0000
+  - poisson, delta*=5.5, d=20, p=0.8, S_plus : S=0.9787, borne 0.9774
+  - poisson, delta*=5.5, d=20, p=0.9, S_plus : S=0.9990, borne 0.9988
+  - poisson, delta*=5.5, d=20, p=0.95, S_plus : S=1.0000, borne 1.0000
+- V3 (limite du gaussien) : AUCUNE cellule sous p - 0,02 à N = 833. L'attendu d'échecs sur negbin r = 2 et dirichlet_multinomial n'est PAS confirmé à ce seuil. Écart le plus bas : -0.0181.
+- V4 : à delta* >= 3,5, tous les modèles classent presque parfaitement (voir `verdict_v4.csv`), la comparaison y a peu de puissance.
+- V5 (delta* = 3,5, p = 0,90), perte moyenne S / bonne classification de la classe -1 :
+  - class+cantelli, mean_shift_0.1 : 0.009 / 0.002
+  - class+cantelli, mean_shift_0.2 : 0.039 / 0.011
+  - class+cantelli, overdispersion_1.0 : 0.011 / 0.004
+  - class+gaussian, mean_shift_0.1 : 0.100 / 0.001
+  - class+gaussian, mean_shift_0.2 : 0.236 / 0.006
+  - class+gaussian, overdispersion_1.0 : 0.040 / 0.006
+  - svc, mean_shift_0.1 : 0.016 / 0.002
+  - svc, mean_shift_0.2 : 0.059 / 0.010
+  - svc, overdispersion_1.0 : 0.014 / 0.005
+- V6 (prix de la robustesse), écarts moyens rappel / FPR : class+cantelli moins class+gaussian (108 cellules) : +0.0006 / -0.0002; class+cantelli moins svc (108 cellules) : +0.0003 / -0.0002; class+gaussian moins svc (216 cellules) : -0.0001 / -0.0016. Quasi nuls, mais calculés surtout là où la classification est déjà presque parfaite : ce n'est pas la preuve d'une robustesse gratuite.
+- Limite : Cantelli est très conservateur (S moyen de 0,989 contre p de 0,80 à 0,95). Validité sur lois simulées seulement.

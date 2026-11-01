@@ -10,14 +10,20 @@ import numpy as np
 import pandas as pd
 from scipy.stats import t as student_t
 
-from hids.models import ChanceConstrainedClassifier
+from hids.feasibility import separation_index
+from hids.models import ChanceConstrainedClassifier, kappa_cantelli, kappa_gauss
+from hids.moments import class_moments
 from hids.simulate import base_params, perturb_params, sample, true_moments, two_class_params
 
-C = 1.0
+C = 100.0
 GAMMA = 1.0
 RIDGE_C = 1e-3
 TARGET_DISTANCE = 2.5
 DEGENERATE_NORM = 1e-6
+DEGENERATE_XI = 0.99
+FEASIBLE_RATIO = 1.1
+TARGET_TOLERANCE = 1e-5
+MAX_EFFECT = 1e6
 NO_SHIFT = "aucun"
 SHIFT_MODELS = ("svc", "class+gaussian", "class+cantelli")
 SHIFT_MEAN = (("mean_shift", 0.1), ("mean_shift", 0.2))
@@ -38,8 +44,10 @@ FULL_GRID = {
     "Ns": (200, 833),
     "repetitions": 30,
     "M": 10_000,
+    "deltas": (2.0, 3.5, 5.5),
     "shift_N": 833,
     "shift_p": 0.90,
+    "shift_delta": 3.5,
 }
 SMOKE_GRID = {
     "laws": ("gaussian", "negbin_r2"),
@@ -48,8 +56,10 @@ SMOKE_GRID = {
     "Ns": (200, 833),
     "repetitions": 2,
     "M": 1000,
+    "deltas": (2.0,),
     "shift_N": 833,
     "shift_p": 0.90,
+    "shift_delta": 2.0,
 }
 
 
@@ -80,6 +90,33 @@ def mahalanobis_distance(law_name, d, effect_size):
     return float(np.sqrt(delta @ np.linalg.pinv((sigma_minus + sigma_plus) / 2) @ delta))
 
 
+def true_separation(law_name, d, effect_size):
+    """Indice de séparation sur les moments théoriques."""
+    law, params = class_params(law_name, d, effect_size)
+    mu_neg, sigma_neg = true_moments(law, params[-1])
+    mu_pos, sigma_pos = true_moments(law, params[1])
+    return separation_index(mu_pos, sigma_pos, mu_neg, sigma_neg, RIDGE_C)
+
+
+def calibrate_separation(law_name, d, target, iterations=60):
+    """Dichotomie sur effect_size pour atteindre delta* = target. Renvoie None si non atteignable."""
+    low, high = 0.0, 1.0
+    while true_separation(law_name, d, high) < target:
+        low, high = high, high * 4
+        if high > MAX_EFFECT:
+            return None
+    for _ in range(iterations):
+        middle = (low + high) / 2
+        reached = true_separation(law_name, d, middle)
+        if abs(reached - target) <= TARGET_TOLERANCE / 10:
+            return middle
+        if reached < target:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2
+
+
 def calibrate_effect(law_name, d, target=TARGET_DISTANCE, iterations=200):
     """Dichotomie sur effect_size >= 0. Lève une erreur si la cible n'est pas atteignable."""
     low, high = 0.0, 1.0
@@ -97,12 +134,17 @@ def calibrate_effect(law_name, d, target=TARGET_DISTANCE, iterations=200):
 
 
 def effect_table(grid):
+    """Une ligne par (loi, d, cible). effect_size vide : cible non atteignable, cellule sautée."""
     rows = []
     for law_name in grid["laws"]:
         for d in grid["dims"]:
-            effect = calibrate_effect(law_name, d)
-            rows.append({"loi": law_name, "d": d, "effect_size": effect,
-                         "distance": mahalanobis_distance(law_name, d, effect)})
+            for target in grid["deltas"]:
+                effect = calibrate_separation(law_name, d, target)
+                reached = None if effect is None else true_separation(law_name, d, effect)
+                if reached is not None and abs(reached - target) > TARGET_TOLERANCE:
+                    effect, reached = None, reached
+                rows.append({"loi": law_name, "d": d, "cible": target, "atteint": reached, "effect_size": effect,
+                             "statut": "atteinte" if effect is not None else "non atteignable"})
     return pd.DataFrame(rows)
 
 
@@ -112,6 +154,14 @@ def shift_scenarios(law_name):
     if law in ("negbin", "zinb", "dirichlet_multinomial"):
         scenarios += SHIFT_DISPERSION
     return scenarios
+
+
+def rule_kappa(model_name, p):
+    if model_name == "class+gaussian":
+        return kappa_gauss(p)
+    if model_name == "class+cantelli":
+        return kappa_cantelli(p)
+    return None
 
 
 def model_factories(ps):
@@ -140,6 +190,8 @@ def evaluate(model, X_minus, X_plus):
         "S_plus": satisfaction[1],
         "fpr": float(np.mean(pred[:n_minus] == 1)),
         "recall": float(np.mean(pred[n_minus:] == 1)),
+        "acc_minus": float(np.mean(-model.decision_function(X_minus) >= 0)),
+        "acc_plus": float(np.mean(model.decision_function(X_plus) >= 0)),
     }
 
 
@@ -147,17 +199,20 @@ def run_task(task):
     """Une répétition (loi, d, N, r) : un seul ajustement par modèle et par p."""
     grid, seed, effect = task["grid"], task["seed"], task["effect"]
     law_name, d, N, repetition = task["law"], task["d"], task["N"], task["repetition"]
+    delta_target, delta_true = task["delta_target"], task["delta_true"]
     law, params = class_params(law_name, d, effect)
-    base_key = (law_name, d, N, repetition)
+    base_key = (law_name, d, N, repetition, delta_target)
     X = np.vstack(
         [sample(law, params[label], N, key_rng(seed, *base_key, "train", label)) for label in (-1, 1)]
     )
     y = np.concatenate([-np.ones(N, dtype=int), np.ones(N, dtype=int)])
+    moments = class_moments(X, y)
+    delta_hat = separation_index(moments[1][0], moments[1][1], moments[-1][0], moments[-1][1], RIDGE_C)
     M = grid["M"]
     X_plus = sample(law, params[1], M, key_rng(seed, *base_key, "frais", 1))
     X_minus = sample(law, params[-1], M, key_rng(seed, *base_key, "frais", -1, NO_SHIFT))
     shifted = {}
-    if N == grid["shift_N"]:
+    if N == grid["shift_N"] and delta_target == grid["shift_delta"]:
         for kind, size in shift_scenarios(law_name):
             name = f"{kind}_{size}"
             perturbed = perturb_params(law, params[-1], kind, size)
@@ -166,18 +221,22 @@ def run_task(task):
     rows = []
     for model_name, p, factory in model_factories(grid["ps"]):
         model = factory()
-        common = {"loi": law_name, "d": d, "N": N, "modele": model_name, "repetition": repetition}
+        common = {"loi": law_name, "d": d, "N": N, "modele": model_name, "repetition": repetition,
+                  "delta_cible": delta_target, "delta_vrai": delta_true, "delta_hat": delta_hat}
         try:
             model.fit(X, y)
             fit = {"status": "optimal", "w_norm": float(np.linalg.norm(model.w_))}
+            both_slack = False
             if isinstance(model.xi_, dict):
                 fit.update(xi_minus=model.xi_[-1], xi_plus=model.xi_[1])
+                both_slack = min(model.xi_[-1], model.xi_[1]) >= DEGENERATE_XI
             else:
                 fit.update(xi_minus=None, xi_plus=None)
+            fit["degenere"] = bool(fit["w_norm"] < DEGENERATE_NORM or both_slack)
         except (RuntimeError, cp.error.SolverError) as error:
             model = None
-            fit = {"status": f"non_optimal: {error}", "w_norm": None, "xi_minus": None, "xi_plus": None}
-        metrics = evaluate(model, X_minus, X_plus) if model else dict.fromkeys(("S_minus", "S_plus", "fpr", "recall"))
+            fit = {"status": f"non_optimal: {error}", "w_norm": None, "xi_minus": None, "xi_plus": None, "degenere": None}
+        metrics = evaluate(model, X_minus, X_plus) if model else dict.fromkeys(("S_minus", "S_plus", "fpr", "recall", "acc_minus", "acc_plus"))
         # Les modèles sans p sont recopiés pour chaque p ; "copie" évite de les recompter.
         for index, target_p in enumerate(grid["ps"] if p is None else (p,)):
             rows.append({**common, "p": target_p, "scenario": NO_SHIFT, "copie": index > 0, **fit, **metrics})
@@ -191,13 +250,19 @@ def run_task(task):
 
 
 def all_tasks(grid, seed, effects):
+    """`effects` : {(loi, d, cible): (effect_size, delta_vrai)}. Les cellules non atteignables sont absentes."""
     tasks = []
     for law_name in grid["laws"]:
         for d in grid["dims"]:
-            for N in grid["Ns"]:
-                for repetition in range(grid["repetitions"]):
-                    tasks.append({"grid": grid, "seed": seed, "law": law_name, "d": d, "N": N,
-                                  "repetition": repetition, "effect": effects[(law_name, d)]})
+            for target in grid["deltas"]:
+                if (law_name, d, target) not in effects:
+                    continue
+                effect, delta_true = effects[(law_name, d, target)]
+                for N in grid["Ns"]:
+                    for repetition in range(grid["repetitions"]):
+                        tasks.append({"grid": grid, "seed": seed, "law": law_name, "d": d, "N": N,
+                                      "repetition": repetition, "effect": effect,
+                                      "delta_target": target, "delta_true": delta_true})
     return tasks
 
 
@@ -231,7 +296,7 @@ def run_grid(grid, seed, effects, raw_path, processes=1, max_tasks=None):
         raw_path.write_text(json.dumps({"fingerprint": fingerprint}) + "\n", encoding="utf-8")
     pending = [
         task for task in all_tasks(grid, seed, effects)
-        if (task["law"], task["d"], task["N"], task["repetition"]) not in finished
+        if (task["law"], task["d"], task["N"], task["repetition"], task["delta_target"]) not in finished
     ]
     if max_tasks is not None:
         pending = pending[:max_tasks]
@@ -262,25 +327,36 @@ def _interval(values):
 
 def build_table(rows):
     frame = pd.DataFrame(rows)
-    keys = ["loi", "d", "N", "p", "modele", "scenario"]
+    keys = ["delta_cible", "loi", "d", "N", "p", "modele", "scenario"]
     table = []
     for values, group in frame.groupby(keys, sort=True):
         ok = group[group["status"] == "optimal"]
         low_minus, high_minus = _interval(ok["S_minus"])
         low_plus, high_plus = _interval(ok["S_plus"])
+        cell = dict(zip(keys, values))
+        kappa = rule_kappa(cell["modele"], cell["p"])
+        delta_true = float(group["delta_vrai"].iloc[0])
+        ratio = delta_true / kappa if kappa is not None else float("nan")
         table.append(
             {
-                **dict(zip(keys, values)),
-                "statut_modele": "provisoire" if values[4] == "ls" else "",
+                **cell,
+                "statut_modele": "provisoire" if cell["modele"] == "ls" else "",
+                "delta_vrai": delta_true,
+                "delta_hat": float(group["delta_hat"].mean()),
+                "kappa": kappa,
+                "ratio": ratio,
+                "marque": "non faisable ou limite" if ratio < FEASIBLE_RATIO else "",
                 "repetitions_optimales": len(ok),
                 "ajustements_non_optimaux": int(len(group) - len(ok)),
-                "w_degeneres": int((ok["w_norm"].astype(float) < DEGENERATE_NORM).sum()),
+                "degenere": int(ok["degenere"].astype(bool).sum()),
                 "S_minus": float(ok["S_minus"].astype(float).mean()),
                 "S_minus_low": low_minus,
                 "S_minus_high": high_minus,
                 "S_plus": float(ok["S_plus"].astype(float).mean()),
                 "S_plus_low": low_plus,
                 "S_plus_high": high_plus,
+                "bonne_classif_minus": float(ok["acc_minus"].astype(float).mean()),
+                "bonne_classif_plus": float(ok["acc_plus"].astype(float).mean()),
                 "fpr": float(ok["fpr"].astype(float).mean()),
                 "rappel": float(ok["recall"].astype(float).mean()),
                 "xi_minus": float(ok["xi_minus"].astype(float).mean()),

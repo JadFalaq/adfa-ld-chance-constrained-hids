@@ -6,7 +6,15 @@ import pytest
 
 from hids import montecarlo
 from hids.models import ChanceConstrainedClassifier
-from hids.montecarlo import SMOKE_GRID, calibrate_effect, key_sequence, mahalanobis_distance, run_task
+from hids.montecarlo import (
+    SMOKE_GRID,
+    calibrate_effect,
+    calibrate_separation,
+    key_sequence,
+    mahalanobis_distance,
+    run_task,
+    true_separation,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "06_montecarlo.py"
@@ -70,7 +78,7 @@ def test_svc_and_ls_fitted_once_per_task(monkeypatch):
     monkeypatch.setattr(ChanceConstrainedClassifier, "fit", counting)
     grid = {**SMOKE_GRID, "M": 100}
     result = run_task({"grid": grid, "seed": 42, "law": "gaussian", "d": 5, "N": 200, "repetition": 0,
-                       "effect": calibrate_effect("gaussian", 5)})
+                       "effect": calibrate_effect("gaussian", 5), "delta_target": 2.0, "delta_true": 2.0})
     assert calls.count("svc") == 1 and calls.count("ls") == 1
     assert calls.count("class") == 2 * len(grid["ps"])
     svc_rows = [r for r in result["rows"] if r["modele"] == "svc"]
@@ -81,9 +89,31 @@ def test_svc_and_ls_fitted_once_per_task(monkeypatch):
 def test_shift_rows_only_for_shift_N_and_expected_models():
     grid = {**SMOKE_GRID, "M": 100}
     make = lambda N: run_task({"grid": grid, "seed": 42, "law": "negbin_r2", "d": 5, "N": N, "repetition": 0,  # noqa: E731
-                               "effect": calibrate_effect("negbin_r2", 5)})
+                               "effect": calibrate_effect("negbin_r2", 5), "delta_target": 2.0, "delta_true": 2.0})
     assert all(r["scenario"] == "aucun" for r in make(200)["rows"])
     shifted = [r for r in make(833)["rows"] if r["scenario"] != "aucun"]
     assert {r["scenario"] for r in shifted} == {"mean_shift_0.1", "mean_shift_0.2", "overdispersion_1.0"}
     assert {r["modele"] for r in shifted} == {"svc", "class+gaussian", "class+cantelli"}
     assert {r["p"] for r in shifted} == {0.9}
+
+
+def test_separation_calibration_reaches_target():
+    effect = calibrate_separation("gaussian", 5, 2.0)
+    assert true_separation("gaussian", 5, effect) == pytest.approx(2.0, abs=1e-5)
+
+
+def test_saturated_target_is_reported_as_unreachable():
+    assert calibrate_separation("negbin_r2", 5, 100.0) is None
+
+
+def test_degenerate_flag_and_new_columns():
+    grid = {**SMOKE_GRID, "M": 100}
+    effect = calibrate_separation("gaussian", 5, 0.5)
+    rows = run_task({"grid": grid, "seed": 42, "law": "gaussian", "d": 5, "N": 200, "repetition": 0,
+                     "effect": effect, "delta_target": 0.5, "delta_true": 0.5})["rows"]
+    table = montecarlo.build_table(rows)
+    cantelli = table[table["modele"] == "class+cantelli"].iloc[0]
+    assert cantelli["ratio"] == pytest.approx(0.25) and cantelli["marque"] == "non faisable ou limite"
+    assert cantelli["degenere"] == 1
+    assert table[table["modele"] == "svc"].iloc[0]["degenere"] == 0
+    assert {"delta_hat", "bonne_classif_minus", "bonne_classif_plus"} <= set(table.columns)
