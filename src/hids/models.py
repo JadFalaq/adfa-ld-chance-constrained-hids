@@ -29,7 +29,9 @@ def kappa_cantelli(p):
     return float(np.sqrt(p / (1 - p)))
 
 
-def _check_status(status):
+def _check_status(status, allow_inaccurate=False):
+    if allow_inaccurate and status == cp.OPTIMAL_INACCURATE:
+        return
     if status != cp.OPTIMAL:
         raise RuntimeError(f"Résolution non optimale : statut {status!r}")
 
@@ -51,9 +53,11 @@ class ChanceConstrainedClassifier:
     Attributs après fit : w_, b_, objective_, status_, solve_time_, xi_, ainsi que mu_, Sigma_ et L_
     par classe quand le mode s'en sert. xi_ vaut {classe: ξ_y} pour class et hybrid (hybrid ajoute
     xi_points_), le vecteur des ξ_i pour svc et point, None pour ls.
+
+    `allow_inaccurate=True` accepte le statut optimal_inaccurate, pour les analyses de sensibilité seulement.
     """
 
-    def __init__(self, mode="class", C=1.0, p=0.9, kappa_rule="gaussian", kappa=None, ridge_c=DEFAULT_RIDGE_C, gamma=1.0):
+    def __init__(self, mode="class", C=1.0, p=0.9, kappa_rule="gaussian", kappa=None, ridge_c=DEFAULT_RIDGE_C, gamma=1.0, allow_inaccurate=False):
         if mode not in MODES:
             raise ValueError(f"Mode inconnu : {mode!r} (attendus : {', '.join(MODES)})")
         if kappa_rule not in KAPPA_RULES:
@@ -64,6 +68,7 @@ class ChanceConstrainedClassifier:
         self.kappa_rule = kappa_rule
         self.ridge_c = ridge_c
         self.gamma = gamma
+        self.allow_inaccurate = allow_inaccurate
         if kappa is None:
             kappa = kappa_gauss(p) if kappa_rule == "gaussian" else kappa_cantelli(p)
         self.kappa = kappa
@@ -164,7 +169,7 @@ class ChanceConstrainedClassifier:
         problem, w, b, xi = self.build_problem(X, y)
         problem.solve(solver=cp.CLARABEL)
         self.status_ = problem.status
-        _check_status(problem.status)
+        _check_status(problem.status, self.allow_inaccurate)
         self.objective_ = float(problem.value)
         self.solve_time_ = problem.solver_stats.solve_time
         self.w_ = np.asarray(w.value, dtype=float)

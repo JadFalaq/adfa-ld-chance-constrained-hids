@@ -932,3 +932,13 @@
   - svc, overdispersion_1.0 : 0.014 / 0.005
 - V6 (prix de la robustesse), écarts moyens rappel / FPR : class+cantelli moins class+gaussian (108 cellules) : +0.0006 / -0.0002; class+cantelli moins svc (108 cellules) : +0.0003 / -0.0002; class+gaussian moins svc (216 cellules) : -0.0001 / -0.0016. Quasi nuls, mais calculés surtout là où la classification est déjà presque parfaite : ce n'est pas la preuve d'une robustesse gratuite.
 - Limite : Cantelli est très conservateur (S moyen de 0,989 contre p de 0,80 à 0,95). Validité sur lois simulées seulement.
+
+## Étape 6c — Dimension élevée, sensibilité et tampon de marge (2026-11-02)
+
+- (i) Verdict A : 28 ajustements optimal_inaccurate réintégrés (mêmes graines, donc mêmes tirages). Aucun verdict V1, V2 ou V3 ne change : V1 0 échec sur 72, V2 0 échec sur 108, V3 0 cellule.
+- (ii) E1 confirmé : écart de 0.0480 (S - p : -0.0042 à d/N <= 0,1, -0.0522 à d/N >= 0,5 ; 3 et 2 cellules seulement).
+- (ii) E2 confirmé : Spearman toutes cellules gaussian 0.977, negbin_r5 0.964, poisson 0.969.
+- (ii) E3 NON confirmé : gain de 0.0151 sous le seuil de 0,02, coût en rappel -0.000008.
+- (ii) E4 confirmé : S de la classe -1 croît avec kappa dans les 24 cellules (loi, d, décalage). Le plus petit kappa est dans `outputs/montecarlo_hd/kappa_minimal.csv`.
+- (iii) Cantelli est un modèle class avec un kappa plus grand : sa robustesse apparente au décalage est un tampon de marge, pas une propriété distincte.
+- Exécution : 169 s, 0 non optimal en B, 1 en C.

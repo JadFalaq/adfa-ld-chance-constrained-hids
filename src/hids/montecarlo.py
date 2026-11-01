@@ -90,12 +90,12 @@ def mahalanobis_distance(law_name, d, effect_size):
     return float(np.sqrt(delta @ np.linalg.pinv((sigma_minus + sigma_plus) / 2) @ delta))
 
 
-def true_separation(law_name, d, effect_size):
+def true_separation(law_name, d, effect_size, ridge_c=RIDGE_C):
     """Indice de séparation sur les moments théoriques."""
     law, params = class_params(law_name, d, effect_size)
     mu_neg, sigma_neg = true_moments(law, params[-1])
     mu_pos, sigma_pos = true_moments(law, params[1])
-    return separation_index(mu_pos, sigma_pos, mu_neg, sigma_neg, RIDGE_C)
+    return separation_index(mu_pos, sigma_pos, mu_neg, sigma_neg, ridge_c)
 
 
 def calibrate_separation(law_name, d, target, iterations=60):
@@ -221,6 +221,7 @@ def run_task(task):
     rows = []
     for model_name, p, factory in model_factories(grid["ps"]):
         model = factory()
+        model.allow_inaccurate = task.get("allow_inaccurate", False)
         common = {"loi": law_name, "d": d, "N": N, "modele": model_name, "repetition": repetition,
                   "delta_cible": delta_target, "delta_vrai": delta_true, "delta_hat": delta_hat}
         try:
@@ -283,21 +284,17 @@ def read_finished(path, fingerprint):
     return finished
 
 
-def run_grid(grid, seed, effects, raw_path, processes=1, max_tasks=None):
-    """Exécute les tâches manquantes, ajoute chacune au journal dès sa fin. Renvoie toutes les lignes."""
+def run_tasks(keyed_tasks, worker, raw_path, fingerprint, processes=1, max_tasks=None):
+    """Exécute les tâches absentes du journal et ajoute chacune dès sa fin. Renvoie toutes les lignes, triées.
+
+    `keyed_tasks` : liste de (clé, tâche). `worker(tâche)` renvoie {"key": clé, "rows": lignes}.
+    """
     raw_path = Path(raw_path)
-    fingerprint = hashlib.sha256(json.dumps([grid, seed], sort_keys=True).encode("utf-8")).hexdigest()
     finished = read_finished(raw_path, fingerprint)
-    if raw_path.is_file():
-        # Réécrit le journal sans l'éventuelle ligne tronquée.
-        lines = [json.dumps({"fingerprint": fingerprint})] + [json.dumps(r) for r in finished.values()]
-        raw_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    else:
-        raw_path.write_text(json.dumps({"fingerprint": fingerprint}) + "\n", encoding="utf-8")
-    pending = [
-        task for task in all_tasks(grid, seed, effects)
-        if (task["law"], task["d"], task["N"], task["repetition"], task["delta_target"]) not in finished
-    ]
+    # Réécrit le journal sans l'éventuelle ligne tronquée.
+    lines = [json.dumps({"fingerprint": fingerprint})] + [json.dumps(r) for r in finished.values()]
+    raw_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    pending = [task for key, task in keyed_tasks if tuple(key) not in finished]
     if max_tasks is not None:
         pending = pending[:max_tasks]
 
@@ -309,12 +306,23 @@ def run_grid(grid, seed, effects, raw_path, processes=1, max_tasks=None):
 
         if processes == 1:
             for task in pending:
-                record(run_task(task))
+                record(worker(task))
         else:
             with ProcessPoolExecutor(max_workers=processes) as pool:
-                for future in as_completed([pool.submit(run_task, task) for task in pending]):
+                for future in as_completed([pool.submit(worker, task) for task in pending]):
                     record(future.result())
     return [row for key in sorted(finished, key=str) for row in finished[key]["rows"]]
+
+
+def grid_fingerprint(*payload):
+    return hashlib.sha256(json.dumps(list(payload), sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def run_grid(grid, seed, effects, raw_path, processes=1, max_tasks=None):
+    keyed = [
+        ((t["law"], t["d"], t["N"], t["repetition"], t["delta_target"]), t) for t in all_tasks(grid, seed, effects)
+    ]
+    return run_tasks(keyed, run_task, raw_path, grid_fingerprint(grid, seed), processes, max_tasks)
 
 
 def _interval(values):
@@ -375,3 +383,70 @@ def count_fits(rows):
             counts["total"] += 1
             counts["non_optimaux"] += row["status"] != "optimal"
     return dict(counts)
+
+
+def ratio_band(ratio):
+    if ratio < 0.9:
+        return "< 0,9"
+    return "0,9 à 1,1" if ratio < FEASIBLE_RATIO else ">= 1,1"
+
+
+def verdicts(table):
+    """Critères F et V1 à V6, déclarés d'avance. Renvoie un dictionnaire de DataFrames."""
+    base = table[table["scenario"] == NO_SHIFT]
+    cell = ["delta_cible", "loi", "d", "N", "p"]
+    classed = base[base["modele"].isin(("class+gaussian", "class+cantelli"))].copy()
+    classed["tranche"] = classed["ratio"].map(ratio_band)
+    f_cells = classed[[*cell, "modele", "ratio", "tranche", "degenere", "repetitions_optimales"]]
+    f = classed.groupby(["modele", "tranche"], sort=True)[["degenere", "repetitions_optimales"]].sum().reset_index()
+    f["part_degeneree"] = f["degenere"] / f["repetitions_optimales"]
+    f["critere"] = f["tranche"].map({">= 1,1": "<= 10 %", "< 0,9": ">= 90 %", "0,9 à 1,1": "sans seuil"})
+    f["respecte"] = [
+        share <= 0.10 if band == ">= 1,1" else share >= 0.90 if band == "< 0,9" else None
+        for share, band in zip(f["part_degeneree"], f["tranche"])
+    ]
+
+    feasible = classed[classed["ratio"] >= FEASIBLE_RATIO]
+    long = []
+    for classe in ("S_minus", "S_plus"):
+        part = feasible[[*cell, "modele", "ratio", "degenere", classe, f"{classe}_low"]].copy()
+        part.columns = [*cell, "modele", "ratio", "degenere", "S", "S_low"]
+        part["classe"] = classe
+        long.append(part)
+    long = pd.concat(long)
+    gaussian = long[long["modele"] == "class+gaussian"]
+    v1 = gaussian[gaussian["loi"] == "gaussian"].copy()
+    v1["seuil"] = v1["p"] - v1["N"].map(lambda N: 0.02 if N == 833 else 0.05)
+    v1["respecte"] = v1["S"] >= v1["seuil"]
+    v2 = long[(long["modele"] == "class+cantelli") & (long["N"] == 833)].copy()
+    v2["respecte"] = (v2["S"] >= v2["p"] - 0.01) & (v2["S_low"] >= v2["p"] - 0.01)
+    v3 = gaussian[(gaussian["N"] == 833) & (gaussian["S"] < gaussian["p"] - 0.02)].copy()
+
+    v4 = base[[*cell, "modele", "statut_modele", "ratio", "marque", "bonne_classif_minus", "bonne_classif_plus"]].copy()
+
+    shifted = table[table["scenario"] != NO_SHIFT]
+    keys = [*cell, "modele"]
+    reference = base.set_index(keys)
+    v5 = shifted[[*keys, "scenario", "ratio", "degenere", "S_minus", "bonne_classif_minus", "fpr"]].copy()
+    index = pd.MultiIndex.from_frame(v5[keys])
+    v5["perte_S_minus"] = reference.loc[index, "S_minus"].to_numpy() - v5["S_minus"]
+    v5["perte_bonne_classif_minus"] = reference.loc[index, "bonne_classif_minus"].to_numpy() - v5["bonne_classif_minus"]
+
+    wide = base.pivot_table(index=cell, columns="modele", values=["rappel", "fpr", "ratio"])
+    rows = []
+    for left, right in (("class+cantelli", "class+gaussian"), ("class+cantelli", "svc"), ("class+gaussian", "svc")):
+        if left not in wide["rappel"] or right not in wide["rappel"]:
+            continue
+        mask = wide["ratio"][left] >= FEASIBLE_RATIO
+        if right != "svc":
+            mask &= wide["ratio"][right] >= FEASIBLE_RATIO
+        rows.append(
+            {
+                "comparaison": f"{left} moins {right}",
+                "cellules": int(mask.sum()),
+                "ecart_rappel": float((wide["rappel"][left] - wide["rappel"][right])[mask].mean()),
+                "ecart_fpr": float((wide["fpr"][left] - wide["fpr"][right])[mask].mean()),
+            }
+        )
+    v6 = pd.DataFrame(rows)
+    return {"f": f, "f_cellules": f_cells, "v1": v1, "v2": v2, "v3": v3, "v4": v4, "v5": v5, "v6": v6}

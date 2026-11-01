@@ -285,3 +285,13 @@ def test_k_guarantee_after_fit_gaussian_class_mode(p):
         assert satisfaction[label] >= p - 0.01
         if model.xi_[label] > 1e-6:
             assert abs(satisfaction[label] - p) <= 0.01
+
+
+@pytest.mark.parametrize("p", [0.8, 0.9, 0.95])
+def test_cantelli_rule_coincides_with_explicit_kappa(p):
+    X, y = two_blobs(30, 3, 12, shift=4.0)
+    by_rule = Model("class", C=1.0, p=p, kappa_rule="cantelli").fit(X, y)
+    by_value = Model("class", C=1.0, kappa=np.sqrt(p / (1 - p))).fit(X, y)
+    assert by_rule.w_ == pytest.approx(by_value.w_, abs=1e-8)
+    assert by_rule.b_ == pytest.approx(by_value.b_, abs=1e-8)
+    assert by_rule.objective_ == pytest.approx(by_value.objective_, abs=1e-8)

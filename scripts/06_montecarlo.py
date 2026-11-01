@@ -25,6 +25,7 @@ from hids.montecarlo import (  # noqa: E402
     NO_SHIFT,
     SMOKE_GRID,
     all_tasks,
+    verdicts,
     build_table,
     count_fits,
     effect_table,
@@ -34,73 +35,6 @@ from hids.report import write_run_info  # noqa: E402
 
 MODEL_COLORS = {"class+gaussian": "#2a78d6", "class+cantelli": "#eb6834", "svc": "#1baf7a"}
 INK = "#333333"
-
-
-def ratio_band(ratio):
-    if ratio < 0.9:
-        return "< 0,9"
-    return "0,9 à 1,1" if ratio < FEASIBLE_RATIO else ">= 1,1"
-
-
-def verdicts(table):
-    """Critères F et V1 à V6, déclarés d'avance. Renvoie un dictionnaire de DataFrames."""
-    base = table[table["scenario"] == NO_SHIFT]
-    cell = ["delta_cible", "loi", "d", "N", "p"]
-    classed = base[base["modele"].isin(("class+gaussian", "class+cantelli"))].copy()
-    classed["tranche"] = classed["ratio"].map(ratio_band)
-    f_cells = classed[[*cell, "modele", "ratio", "tranche", "degenere", "repetitions_optimales"]]
-    f = classed.groupby(["modele", "tranche"], sort=True)[["degenere", "repetitions_optimales"]].sum().reset_index()
-    f["part_degeneree"] = f["degenere"] / f["repetitions_optimales"]
-    f["critere"] = f["tranche"].map({">= 1,1": "<= 10 %", "< 0,9": ">= 90 %", "0,9 à 1,1": "sans seuil"})
-    f["respecte"] = [
-        share <= 0.10 if band == ">= 1,1" else share >= 0.90 if band == "< 0,9" else None
-        for share, band in zip(f["part_degeneree"], f["tranche"])
-    ]
-
-    feasible = classed[classed["ratio"] >= FEASIBLE_RATIO]
-    long = []
-    for classe in ("S_minus", "S_plus"):
-        part = feasible[[*cell, "modele", "ratio", "degenere", classe, f"{classe}_low"]].copy()
-        part.columns = [*cell, "modele", "ratio", "degenere", "S", "S_low"]
-        part["classe"] = classe
-        long.append(part)
-    long = pd.concat(long)
-    gaussian = long[long["modele"] == "class+gaussian"]
-    v1 = gaussian[gaussian["loi"] == "gaussian"].copy()
-    v1["seuil"] = v1["p"] - v1["N"].map(lambda N: 0.02 if N == 833 else 0.05)
-    v1["respecte"] = v1["S"] >= v1["seuil"]
-    v2 = long[(long["modele"] == "class+cantelli") & (long["N"] == 833)].copy()
-    v2["respecte"] = (v2["S"] >= v2["p"] - 0.01) & (v2["S_low"] >= v2["p"] - 0.01)
-    v3 = gaussian[(gaussian["N"] == 833) & (gaussian["S"] < gaussian["p"] - 0.02)].copy()
-
-    v4 = base[[*cell, "modele", "statut_modele", "ratio", "marque", "bonne_classif_minus", "bonne_classif_plus"]].copy()
-
-    shifted = table[table["scenario"] != NO_SHIFT]
-    keys = [*cell, "modele"]
-    reference = base.set_index(keys)
-    v5 = shifted[[*keys, "scenario", "ratio", "degenere", "S_minus", "bonne_classif_minus", "fpr"]].copy()
-    index = pd.MultiIndex.from_frame(v5[keys])
-    v5["perte_S_minus"] = reference.loc[index, "S_minus"].to_numpy() - v5["S_minus"]
-    v5["perte_bonne_classif_minus"] = reference.loc[index, "bonne_classif_minus"].to_numpy() - v5["bonne_classif_minus"]
-
-    wide = base.pivot_table(index=cell, columns="modele", values=["rappel", "fpr", "ratio"])
-    rows = []
-    for left, right in (("class+cantelli", "class+gaussian"), ("class+cantelli", "svc"), ("class+gaussian", "svc")):
-        if left not in wide["rappel"] or right not in wide["rappel"]:
-            continue
-        mask = wide["ratio"][left] >= FEASIBLE_RATIO
-        if right != "svc":
-            mask &= wide["ratio"][right] >= FEASIBLE_RATIO
-        rows.append(
-            {
-                "comparaison": f"{left} moins {right}",
-                "cellules": int(mask.sum()),
-                "ecart_rappel": float((wide["rappel"][left] - wide["rappel"][right])[mask].mean()),
-                "ecart_fpr": float((wide["fpr"][left] - wide["fpr"][right])[mask].mean()),
-            }
-        )
-    v6 = pd.DataFrame(rows)
-    return {"f": f, "f_cellules": f_cells, "v1": v1, "v2": v2, "v3": v3, "v4": v4, "v5": v5, "v6": v6}
 
 
 def plot(table, path):
