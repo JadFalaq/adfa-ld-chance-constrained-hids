@@ -1,0 +1,9 @@
+.venv/
+/ADFA-LD/
+TRAINING/
+VALIDATE/
+outputs/
+__pycache__/
+.pytest_cache/
+*.npz
+.DS_Store

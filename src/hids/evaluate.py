@@ -1,0 +1,78 @@
+"""Métriques de classification et intervalles exacts."""
+import numpy as np
+import pandas as pd
+from scipy.stats import beta
+from sklearn.metrics import balanced_accuracy_score, confusion_matrix, roc_curve
+
+from hids.data import NORMAL_CLASS
+
+
+def clopper_pearson(successes, trials, alpha=0.05):
+    """Intervalle exact d'une proportion binomiale. Unité : la trace, sans correction de grappe."""
+    if trials == 0:
+        return (float("nan"), float("nan"))
+    low = 0.0 if successes == 0 else beta.ppf(alpha / 2, successes, trials - successes + 1)
+    high = 1.0 if successes == trials else beta.ppf(1 - alpha / 2, successes + 1, trials - successes)
+    return (float(low), float(high))
+
+
+def binary_rates(y_true, y_pred, normal=NORMAL_CLASS):
+    """Attaque = positif, quelle que soit la famille prédite. DR et FPR avec IC exacts."""
+    attack_true = np.asarray(y_true) != normal
+    attack_pred = np.asarray(y_pred) != normal
+    tp = int(np.sum(attack_true & attack_pred))
+    fn = int(np.sum(attack_true & ~attack_pred))
+    fp = int(np.sum(~attack_true & attack_pred))
+    tn = int(np.sum(~attack_true & ~attack_pred))
+    dr_low, dr_high = clopper_pearson(tp, tp + fn)
+    fpr_low, fpr_high = clopper_pearson(fp, fp + tn)
+    return {
+        "tp": tp, "fn": fn, "fp": fp, "tn": tn,
+        "dr": tp / (tp + fn) if tp + fn else float("nan"), "dr_low": dr_low, "dr_high": dr_high,
+        "fpr": fp / (fp + tn) if fp + tn else float("nan"), "fpr_low": fpr_low, "fpr_high": fpr_high,
+    }
+
+
+def classification_summary(y_true, y_pred, labels, normal=NORMAL_CLASS):
+    """Accuracy, macro-rappel, baseline « toujours Normal », taux binaires, rappel par classe."""
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    summary = {
+        "accuracy": float(np.mean(y_true == y_pred)),
+        "balanced_accuracy": float(balanced_accuracy_score(y_true, y_pred)),
+        "baseline_always_normal": float(np.mean(y_true == normal)),
+        **binary_rates(y_true, y_pred, normal),
+    }
+    for label in labels:
+        mask = y_true == label
+        summary[f"n_{label}"] = int(mask.sum())
+        summary[f"recall_{label}"] = float(np.mean(y_pred[mask] == label)) if mask.any() else float("nan")
+    return summary
+
+
+def confusion(y_true, y_pred, labels):
+    return confusion_matrix(y_true, y_pred, labels=list(labels))
+
+
+def dr_at_fpr(is_attack, score, target_fpr):
+    """Meilleur DR dont le FPR ne dépasse pas la cible, seuil lu sur ces mêmes données."""
+    fpr, tpr, _ = roc_curve(is_attack, score)
+    return float(tpr[fpr <= target_fpr].max())
+
+
+def cluster_bootstrap_rate(detected, clusters, strata, n_boot, seed, level=0.95):
+    """IC percentile d'un taux : grappes rééchantillonnées avec remise dans chaque strate.
+
+    Trois tableaux alignés par trace ; le taux tiré est (détections) / (traces tirées).
+    """
+    table = pd.DataFrame({"detected": np.asarray(detected, dtype=int), "cluster": clusters, "stratum": strata})
+    rng = np.random.default_rng(seed)
+    hits, sizes = np.zeros(n_boot), np.zeros(n_boot)
+    grouped = table.groupby(["stratum", "cluster"], sort=True)["detected"].agg(["sum", "size"]).reset_index()
+    for _, group in grouped.groupby("stratum", sort=True):
+        draws = rng.integers(len(group), size=(n_boot, len(group)))
+        hits += group["sum"].to_numpy()[draws].sum(axis=1)
+        sizes += group["size"].to_numpy()[draws].sum(axis=1)
+    tail = 100 * (1 - level) / 2
+    low, high = np.percentile(hits / sizes, [tail, 100 - tail])
+    return (float(low), float(high))

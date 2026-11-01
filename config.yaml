@@ -1,0 +1,6 @@
+data_root: ADFA-LD
+seed: 42
+split: first7
+n_values: [3, 5, 7]
+top_frac: 0.3
+p_levels: [0.8, 0.9, 0.95]
