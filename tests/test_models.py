@@ -40,17 +40,20 @@ def dual_residuals(model, X, y, kappa, C):
     w, b, xi = model.w_, model.b_, model.xi_
     norms = np.array([np.linalg.norm(model.L_[int(label)].T @ w) for label in y])
     slack = y * (X @ w + b) - 1 + xi - kappa * norms
-    alignment = 0.0
+    conic_defects, angles = [], []
     for i, label in enumerate(y):
         if alpha[i] > 1e-6:
-            target = alpha[i] * model.L_[int(label)].T @ w / norms[i]
-            alignment = max(alignment, float(np.abs(z[i] - target).max()))
+            u = model.L_[int(label)].T @ w
+            conic_defects.append(float(alpha[i] * np.linalg.norm(u) - z[i] @ u))
+            orthogonal = z[i] - (z[i] @ u) / (u @ u) * u
+            angles.append(float(np.arctan2(np.linalg.norm(orthogonal), z[i] @ u)))
     recovered = sum(alpha[i] * y[i] * X[i] - kappa * model.L_[int(y[i])] @ z[i] for i in range(len(y)))
     return {
         "gap": abs(model.objective_ - dual_value) / max(1.0, abs(model.objective_)),
         "complementarity_alpha": float(np.abs(alpha * slack).max()),
         "complementarity_xi": float(np.abs((C - alpha) * xi).max()),
-        "alignment": alignment,
+        "conic_defects": conic_defects,
+        "angles": angles,
         "w_error": float(np.abs(recovered - w).max()),
         "primal_feasibility": float(max(0.0, (-slack).max())),
     }
@@ -82,10 +85,14 @@ def test_b_primal_dual_gap_and_kkt():
     assert residuals["gap"] < 1e-6
     assert residuals["complementarity_alpha"] < 1e-6
     assert residuals["complementarity_xi"] < 1e-6
-    # Critères (b) ci-dessus : 1e-6, stricts. Contrôles supplémentaires ci-dessous : 1e-4, car ils portent
-    # sur les variables et non sur l'objectif, que le solveur ne fixe qu'à environ 1e-5 près. Mesuré : w
-    # bouge de 6e-6 et l'alignement de 3,4e-5 à 5,6e-6 en resserrant Clarabel à 1e-12.
-    assert residuals["alignment"] < 1e-4
+    assert max(residuals["conic_defects"]) < 1e-6
+    assert min(residuals["conic_defects"]) >= -1e-9
+    # Pour ||z_i|| = alpha_i, g_i = alpha_i ||u_i|| (1 - cos theta) ~ alpha_i ||u_i|| theta^2 / 2, donc
+    # l'angle theta croît comme la racine du défaut de complémentarité ; et comme 1/2||w||^2 est
+    # fortement convexe de module 1, l'erreur sur w est aussi de l'ordre de la racine de l'écart
+    # primal-dual. Une tolérance de 1e-6 sur un angle exigerait un défaut de 1e-12, hors de portée
+    # de Clarabel.
+    assert max(residuals["angles"]) < 1e-4
     assert residuals["w_error"] < 1e-4
 
 
@@ -260,3 +267,21 @@ def test_invalid_arguments():
         Model("class", kappa_rule="autre")
     with pytest.raises(ValueError):
         Model("svc").fit(np.zeros((2, 1)), [1, 1])
+
+
+@pytest.mark.parametrize("p", [0.8, 0.9])
+def test_k_guarantee_after_fit_gaussian_class_mode(p):
+    rng = np.random.default_rng(int(p * 100))
+    N, M = 50_000, 200_000
+    mu = {1: np.array([1.5, 0.5, -0.5]), -1: np.array([-0.5, -0.5, 0.5])}
+    Sigma = {1: np.array([[1.0, 0.2, 0.0], [0.2, 1.5, 0.3], [0.0, 0.3, 0.8]]), -1: np.diag([1.2, 0.7, 1.0])}
+    X = np.vstack([rng.multivariate_normal(mu[label], Sigma[label], size=N) for label in (1, -1)])
+    y = np.array([1] * N + [-1] * N)
+    model = Model("class", C=1.0, p=p, kappa_rule="gaussian", ridge_c=1e-3).fit(X, y)
+    fresh = np.vstack([rng.multivariate_normal(mu[label], Sigma[label], size=M) for label in (1, -1)])
+    labels = np.array([1] * M + [-1] * M)
+    satisfaction = model.margin_satisfaction(fresh, labels)
+    for label in (1, -1):
+        assert satisfaction[label] >= p - 0.01
+        if model.xi_[label] > 1e-6:
+            assert abs(satisfaction[label] - p) <= 0.01

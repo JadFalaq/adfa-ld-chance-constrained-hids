@@ -1,0 +1,301 @@
+"""Monte Carlo séparé : fréquence de satisfaction sur jeux frais de lois connues."""
+import hashlib
+import json
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
+
+import cvxpy as cp
+import numpy as np
+import pandas as pd
+from scipy.stats import t as student_t
+
+from hids.models import ChanceConstrainedClassifier
+from hids.simulate import base_params, perturb_params, sample, true_moments, two_class_params
+
+C = 1.0
+GAMMA = 1.0
+RIDGE_C = 1e-3
+TARGET_DISTANCE = 2.5
+DEGENERATE_NORM = 1e-6
+NO_SHIFT = "aucun"
+SHIFT_MODELS = ("svc", "class+gaussian", "class+cantelli")
+SHIFT_MEAN = (("mean_shift", 0.1), ("mean_shift", 0.2))
+SHIFT_DISPERSION = (("overdispersion", 1.0),)
+LAW_SPECS = {
+    "gaussian": ("gaussian", {}),
+    "poisson": ("poisson", {}),
+    "negbin_r2": ("negbin", {"r": 2.0}),
+    "negbin_r5": ("negbin", {"r": 5.0}),
+    "negbin_r20": ("negbin", {"r": 20.0}),
+    "dirichlet_multinomial": ("dirichlet_multinomial", {}),
+    "zinb": ("zinb", {}),
+}
+FULL_GRID = {
+    "laws": tuple(LAW_SPECS),
+    "dims": (5, 20),
+    "ps": (0.80, 0.90, 0.95),
+    "Ns": (200, 833),
+    "repetitions": 30,
+    "M": 10_000,
+    "shift_N": 833,
+    "shift_p": 0.90,
+}
+SMOKE_GRID = {
+    "laws": ("gaussian", "negbin_r2"),
+    "dims": (5,),
+    "ps": (0.80, 0.90),
+    "Ns": (200, 833),
+    "repetitions": 2,
+    "M": 1000,
+    "shift_N": 833,
+    "shift_p": 0.90,
+}
+
+
+def key_sequence(seed, *key):
+    """SeedSequence dérivée de la seule clé : indépendante de l'ordre et du nombre de processus."""
+    digest = hashlib.sha256(json.dumps([str(part) for part in key]).encode("utf-8")).digest()
+    return np.random.SeedSequence([seed, int.from_bytes(digest[:16], "big")])
+
+
+def key_rng(seed, *key):
+    return np.random.default_rng(key_sequence(seed, *key))
+
+
+def class_params(law_name, d, effect_size):
+    law, overrides = LAW_SPECS[law_name]
+    negative = {**base_params(law, d), **overrides}
+    return law, {-1: negative, 1: two_class_params(law, negative, effect_size)}
+
+
+def mahalanobis_distance(law_name, d, effect_size):
+    """Distance entre moyennes théoriques, covariance commune moyenne. Pseudo-inverse : à T fixé,
+    la covariance Dirichlet-multinomiale est singulière et la différence des moyennes orthogonale à son noyau.
+    """
+    law, params = class_params(law_name, d, effect_size)
+    mu_minus, sigma_minus = true_moments(law, params[-1])
+    mu_plus, sigma_plus = true_moments(law, params[1])
+    delta = mu_plus - mu_minus
+    return float(np.sqrt(delta @ np.linalg.pinv((sigma_minus + sigma_plus) / 2) @ delta))
+
+
+def calibrate_effect(law_name, d, target=TARGET_DISTANCE, iterations=200):
+    """Dichotomie sur effect_size >= 0. Lève une erreur si la cible n'est pas atteignable."""
+    low, high = 0.0, 1.0
+    while mahalanobis_distance(law_name, d, high) < target:
+        high *= 2
+        if high > 1e6:
+            raise ValueError(f"Distance {target} inatteignable pour {law_name}, d={d}")
+    for _ in range(iterations):
+        middle = (low + high) / 2
+        if mahalanobis_distance(law_name, d, middle) < target:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2
+
+
+def effect_table(grid):
+    rows = []
+    for law_name in grid["laws"]:
+        for d in grid["dims"]:
+            effect = calibrate_effect(law_name, d)
+            rows.append({"loi": law_name, "d": d, "effect_size": effect,
+                         "distance": mahalanobis_distance(law_name, d, effect)})
+    return pd.DataFrame(rows)
+
+
+def shift_scenarios(law_name):
+    law = LAW_SPECS[law_name][0]
+    scenarios = list(SHIFT_MEAN)
+    if law in ("negbin", "zinb", "dirichlet_multinomial"):
+        scenarios += SHIFT_DISPERSION
+    return scenarios
+
+
+def model_factories(ps):
+    """Renvoie (nom, p ou None, fabrique). p None : le modèle ne dépend pas de p."""
+    factories = [
+        ("svc", None, lambda: ChanceConstrainedClassifier("svc", C=C)),
+        ("ls", None, lambda: ChanceConstrainedClassifier("ls", gamma=GAMMA, ridge_c=RIDGE_C)),
+    ]
+    for p in ps:
+        for rule in ("gaussian", "cantelli"):
+            factories.append(
+                (f"class+{rule}", p,
+                 lambda p=p, rule=rule: ChanceConstrainedClassifier("class", C=C, p=p, kappa_rule=rule, ridge_c=RIDGE_C))
+            )
+    return factories
+
+
+def evaluate(model, X_minus, X_plus):
+    n_minus, n_plus = len(X_minus), len(X_plus)
+    X = np.vstack([X_minus, X_plus])
+    y = np.concatenate([-np.ones(n_minus, dtype=int), np.ones(n_plus, dtype=int)])
+    satisfaction = model.margin_satisfaction(X, y)
+    pred = model.predict(X)
+    return {
+        "S_minus": satisfaction[-1],
+        "S_plus": satisfaction[1],
+        "fpr": float(np.mean(pred[:n_minus] == 1)),
+        "recall": float(np.mean(pred[n_minus:] == 1)),
+    }
+
+
+def run_task(task):
+    """Une répétition (loi, d, N, r) : un seul ajustement par modèle et par p."""
+    grid, seed, effect = task["grid"], task["seed"], task["effect"]
+    law_name, d, N, repetition = task["law"], task["d"], task["N"], task["repetition"]
+    law, params = class_params(law_name, d, effect)
+    base_key = (law_name, d, N, repetition)
+    X = np.vstack(
+        [sample(law, params[label], N, key_rng(seed, *base_key, "train", label)) for label in (-1, 1)]
+    )
+    y = np.concatenate([-np.ones(N, dtype=int), np.ones(N, dtype=int)])
+    M = grid["M"]
+    X_plus = sample(law, params[1], M, key_rng(seed, *base_key, "frais", 1))
+    X_minus = sample(law, params[-1], M, key_rng(seed, *base_key, "frais", -1, NO_SHIFT))
+    shifted = {}
+    if N == grid["shift_N"]:
+        for kind, size in shift_scenarios(law_name):
+            name = f"{kind}_{size}"
+            perturbed = perturb_params(law, params[-1], kind, size)
+            shifted[name] = sample(law, perturbed, M, key_rng(seed, *base_key, "frais", -1, name))
+
+    rows = []
+    for model_name, p, factory in model_factories(grid["ps"]):
+        model = factory()
+        common = {"loi": law_name, "d": d, "N": N, "modele": model_name, "repetition": repetition}
+        try:
+            model.fit(X, y)
+            fit = {"status": "optimal", "w_norm": float(np.linalg.norm(model.w_))}
+            if isinstance(model.xi_, dict):
+                fit.update(xi_minus=model.xi_[-1], xi_plus=model.xi_[1])
+            else:
+                fit.update(xi_minus=None, xi_plus=None)
+        except (RuntimeError, cp.error.SolverError) as error:
+            model = None
+            fit = {"status": f"non_optimal: {error}", "w_norm": None, "xi_minus": None, "xi_plus": None}
+        metrics = evaluate(model, X_minus, X_plus) if model else dict.fromkeys(("S_minus", "S_plus", "fpr", "recall"))
+        # Les modèles sans p sont recopiés pour chaque p ; "copie" évite de les recompter.
+        for index, target_p in enumerate(grid["ps"] if p is None else (p,)):
+            rows.append({**common, "p": target_p, "scenario": NO_SHIFT, "copie": index > 0, **fit, **metrics})
+        if model_name in SHIFT_MODELS:
+            shift_p = grid["shift_p"]
+            if (p is None or p == shift_p):
+                for name, X_shift in shifted.items():
+                    values = evaluate(model, X_shift, X_plus) if model else metrics
+                    rows.append({**common, "p": shift_p, "scenario": name, "copie": True, **fit, **values})
+    return {"key": list(base_key), "rows": rows}
+
+
+def all_tasks(grid, seed, effects):
+    tasks = []
+    for law_name in grid["laws"]:
+        for d in grid["dims"]:
+            for N in grid["Ns"]:
+                for repetition in range(grid["repetitions"]):
+                    tasks.append({"grid": grid, "seed": seed, "law": law_name, "d": d, "N": N,
+                                  "repetition": repetition, "effect": effects[(law_name, d)]})
+    return tasks
+
+
+def read_finished(path, fingerprint):
+    """Lit le journal de reprise. Une dernière ligne tronquée par une interruption est ignorée."""
+    finished = {}
+    if not path.is_file():
+        return finished
+    lines = path.read_text(encoding="utf-8").split("\n")
+    if json.loads(lines[0])["fingerprint"] != fingerprint:
+        raise ValueError(f"{path} vient d'une autre grille : le supprimer pour repartir de zéro")
+    for line in lines[1:]:
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        finished[tuple(record["key"])] = record
+    return finished
+
+
+def run_grid(grid, seed, effects, raw_path, processes=1, max_tasks=None):
+    """Exécute les tâches manquantes, ajoute chacune au journal dès sa fin. Renvoie toutes les lignes."""
+    raw_path = Path(raw_path)
+    fingerprint = hashlib.sha256(json.dumps([grid, seed], sort_keys=True).encode("utf-8")).hexdigest()
+    finished = read_finished(raw_path, fingerprint)
+    if raw_path.is_file():
+        # Réécrit le journal sans l'éventuelle ligne tronquée.
+        lines = [json.dumps({"fingerprint": fingerprint})] + [json.dumps(r) for r in finished.values()]
+        raw_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    else:
+        raw_path.write_text(json.dumps({"fingerprint": fingerprint}) + "\n", encoding="utf-8")
+    pending = [
+        task for task in all_tasks(grid, seed, effects)
+        if (task["law"], task["d"], task["N"], task["repetition"]) not in finished
+    ]
+    if max_tasks is not None:
+        pending = pending[:max_tasks]
+
+    with raw_path.open("a", encoding="utf-8") as handle:
+        def record(result):
+            handle.write(json.dumps(result) + "\n")
+            handle.flush()
+            finished[tuple(result["key"])] = result
+
+        if processes == 1:
+            for task in pending:
+                record(run_task(task))
+        else:
+            with ProcessPoolExecutor(max_workers=processes) as pool:
+                for future in as_completed([pool.submit(run_task, task) for task in pending]):
+                    record(future.result())
+    return [row for key in sorted(finished, key=str) for row in finished[key]["rows"]]
+
+
+def _interval(values):
+    values = np.asarray(values, dtype=float)
+    if len(values) < 2:
+        return (float("nan"), float("nan"))
+    half = student_t.ppf(0.975, len(values) - 1) * values.std(ddof=1) / np.sqrt(len(values))
+    return (float(values.mean() - half), float(values.mean() + half))
+
+
+def build_table(rows):
+    frame = pd.DataFrame(rows)
+    keys = ["loi", "d", "N", "p", "modele", "scenario"]
+    table = []
+    for values, group in frame.groupby(keys, sort=True):
+        ok = group[group["status"] == "optimal"]
+        low_minus, high_minus = _interval(ok["S_minus"])
+        low_plus, high_plus = _interval(ok["S_plus"])
+        table.append(
+            {
+                **dict(zip(keys, values)),
+                "statut_modele": "provisoire" if values[4] == "ls" else "",
+                "repetitions_optimales": len(ok),
+                "ajustements_non_optimaux": int(len(group) - len(ok)),
+                "w_degeneres": int((ok["w_norm"].astype(float) < DEGENERATE_NORM).sum()),
+                "S_minus": float(ok["S_minus"].astype(float).mean()),
+                "S_minus_low": low_minus,
+                "S_minus_high": high_minus,
+                "S_plus": float(ok["S_plus"].astype(float).mean()),
+                "S_plus_low": low_plus,
+                "S_plus_high": high_plus,
+                "fpr": float(ok["fpr"].astype(float).mean()),
+                "rappel": float(ok["recall"].astype(float).mean()),
+                "xi_minus": float(ok["xi_minus"].astype(float).mean()),
+                "xi_plus": float(ok["xi_plus"].astype(float).mean()),
+                "w_norm": float(ok["w_norm"].astype(float).mean()),
+            }
+        )
+    return pd.DataFrame(table)
+
+
+def count_fits(rows):
+    """Ajustements réels : les copies sont exclues."""
+    counts = defaultdict(int)
+    for row in rows:
+        if not row["copie"]:
+            counts["total"] += 1
+            counts["non_optimaux"] += row["status"] != "optimal"
+    return dict(counts)

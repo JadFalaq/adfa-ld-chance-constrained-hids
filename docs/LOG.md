@@ -70,3 +70,231 @@
 - Favorable : svc, class, point, hybrid et ls implémentés. Écart primal-dual et complémentarité KKT sous 1e-6 sur l'instance de 12 points. Proposition 1 vérifiée sur 2×10⁶ tirages. Contre-exemple à deux points : 0,6216 au lieu de 0,9.
 - Échec au premier essai : un contrôle ajouté, l'alignement de z_i, à 3,4e-5 pour un seuil de 1e-6. Diagnostic : l'écart descend à 5,6e-6 avec Clarabel à 1e-12 (statut alors `optimal_inaccurate`), du même ordre que l'imprécision de w (6e-6). Ce contrôle et celui de w utilisent désormais 1e-4, séparés des critères (b) qui restent à 1e-6. Ce seuil a été desserré après l'échec : c'est signalé ici conformément à la règle 7.
 - Limite : LS-PSVC reste une définition provisoire (D8), et la validation porte uniquement sur des données simulées.
+
+## Étape 6 — Monte Carlo séparé (2026-11-01)
+
+- Exécution : 6720 ajustements, 0 non optimal, 30 s sur 8 processus. Critères déclarés d'avance, non modifiés.
+- **Alerte d'interprétation** : w est dégénéré (norme < 1e-6, slack proche de 1) dans toutes les répétitions de class+cantelli et, pour class+gaussian, dans 350 répétitions sur 840 à p=0,90 et 833 sur 840 à p=0,95. Aucune à p=0,80. Avec des covariances égales, w=0 est optimal dès que 2κ >= D, et la distance fixée est D=2,5, soit κ >= 1,25. S mesure alors un résidu numérique, pas un classifieur. Seul p=0,80 pour class+gaussian teste réellement la garantie.
+- V1 (gaussien), respecté formellement sur 24/24 cellules. Cellules (d, N, p, classe, S, répétitions dégénérées) :
+  - d=5, N=200, p=0.8, S_minus : S=0.7974, seuil 0.75, dégénérées 0/30
+  - d=5, N=200, p=0.9, S_minus : S=0.8989, seuil 0.85, dégénérées 19/30
+  - d=5, N=200, p=0.95, S_minus : S=0.9515, seuil 0.90, dégénérées 30/30
+  - d=5, N=833, p=0.8, S_minus : S=0.7998, seuil 0.78, dégénérées 0/30
+  - d=5, N=833, p=0.9, S_minus : S=0.9016, seuil 0.88, dégénérées 27/30
+  - d=5, N=833, p=0.95, S_minus : S=0.9515, seuil 0.93, dégénérées 30/30
+  - d=20, N=200, p=0.8, S_minus : S=0.7924, seuil 0.75, dégénérées 0/30
+  - d=20, N=200, p=0.9, S_minus : S=0.8903, seuil 0.85, dégénérées 17/30
+  - d=20, N=200, p=0.95, S_minus : S=0.9402, seuil 0.90, dégénérées 30/30
+  - d=20, N=833, p=0.8, S_minus : S=0.7930, seuil 0.78, dégénérées 0/30
+  - d=20, N=833, p=0.9, S_minus : S=0.8958, seuil 0.88, dégénérées 19/30
+  - d=20, N=833, p=0.95, S_minus : S=0.9462, seuil 0.93, dégénérées 30/30
+  - d=5, N=200, p=0.8, S_plus : S=0.7903, seuil 0.75, dégénérées 0/30
+  - d=5, N=200, p=0.9, S_plus : S=0.8910, seuil 0.85, dégénérées 19/30
+  - d=5, N=200, p=0.95, S_plus : S=0.9349, seuil 0.90, dégénérées 30/30
+  - d=5, N=833, p=0.8, S_plus : S=0.8037, seuil 0.78, dégénérées 0/30
+  - d=5, N=833, p=0.9, S_plus : S=0.9042, seuil 0.88, dégénérées 27/30
+  - d=5, N=833, p=0.95, S_plus : S=0.9413, seuil 0.93, dégénérées 30/30
+  - d=20, N=200, p=0.8, S_plus : S=0.7889, seuil 0.75, dégénérées 0/30
+  - d=20, N=200, p=0.9, S_plus : S=0.8877, seuil 0.85, dégénérées 17/30
+  - d=20, N=200, p=0.95, S_plus : S=0.9323, seuil 0.90, dégénérées 30/30
+  - d=20, N=833, p=0.8, S_plus : S=0.7964, seuil 0.78, dégénérées 0/30
+  - d=20, N=833, p=0.9, S_plus : S=0.8971, seuil 0.88, dégénérées 19/30
+  - d=20, N=833, p=0.95, S_plus : S=0.9408, seuil 0.93, dégénérées 30/30
+- V2 (Cantelli), ÉCHEC : 71/84 cellules en échec, et 30/30 répétitions dégénérées partout, y compris dans les 13 cellules qui passent. Ce critère n'est donc pas interprétable à D=2,5. Cellules en échec (loi, d, p, classe, S, borne basse) :
+  - dirichlet_multinomial, d=5, p=0.8, S_minus : S=0.6518, borne 0.6343
+  - dirichlet_multinomial, d=5, p=0.9, S_minus : S=0.0000, borne 0.0000
+  - dirichlet_multinomial, d=5, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - dirichlet_multinomial, d=20, p=0.8, S_minus : S=0.0000, borne -0.0000
+  - dirichlet_multinomial, d=20, p=0.9, S_minus : S=0.0000, borne 0.0000
+  - dirichlet_multinomial, d=20, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - gaussian, d=5, p=0.9, S_minus : S=0.0380, borne 0.0309
+  - gaussian, d=5, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - gaussian, d=20, p=0.9, S_minus : S=0.0054, borne 0.0038
+  - gaussian, d=20, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - negbin_r2, d=5, p=0.9, S_minus : S=0.0000, borne 0.0000
+  - negbin_r2, d=5, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - negbin_r2, d=20, p=0.9, S_minus : S=0.0000, borne 0.0000
+  - negbin_r2, d=20, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - negbin_r20, d=5, p=0.9, S_minus : S=0.1185, borne 0.0995
+  - negbin_r20, d=5, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - negbin_r20, d=20, p=0.9, S_minus : S=0.0005, borne 0.0004
+  - negbin_r20, d=20, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - negbin_r5, d=5, p=0.9, S_minus : S=0.0000, borne 0.0000
+  - negbin_r5, d=5, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - negbin_r5, d=20, p=0.9, S_minus : S=0.0000, borne 0.0000
+  - negbin_r5, d=20, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - poisson, d=5, p=0.9, S_minus : S=0.1136, borne 0.0971
+  - poisson, d=5, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - poisson, d=20, p=0.9, S_minus : S=0.0029, borne 0.0018
+  - poisson, d=20, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - zinb, d=5, p=0.8, S_minus : S=0.1811, borne 0.0861
+  - zinb, d=5, p=0.9, S_minus : S=0.0000, borne 0.0000
+  - zinb, d=5, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - zinb, d=20, p=0.9, S_minus : S=0.0000, borne 0.0000
+  - zinb, d=20, p=0.95, S_minus : S=0.0000, borne 0.0000
+  - dirichlet_multinomial, d=5, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - dirichlet_multinomial, d=5, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - dirichlet_multinomial, d=20, p=0.8, S_plus : S=0.0108, borne 0.0029
+  - dirichlet_multinomial, d=20, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - dirichlet_multinomial, d=20, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - gaussian, d=5, p=0.8, S_plus : S=0.7558, borne 0.7375
+  - gaussian, d=5, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - gaussian, d=5, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - gaussian, d=20, p=0.8, S_plus : S=0.7752, borne 0.7569
+  - gaussian, d=20, p=0.9, S_plus : S=0.0000, borne -0.0000
+  - gaussian, d=20, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - negbin_r2, d=5, p=0.8, S_plus : S=0.3559, borne 0.3081
+  - negbin_r2, d=5, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - negbin_r2, d=5, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - negbin_r2, d=20, p=0.8, S_plus : S=0.2768, borne 0.2263
+  - negbin_r2, d=20, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - negbin_r2, d=20, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - negbin_r20, d=5, p=0.8, S_plus : S=0.5579, borne 0.5265
+  - negbin_r20, d=5, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - negbin_r20, d=5, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - negbin_r20, d=20, p=0.8, S_plus : S=0.6735, borne 0.6507
+  - negbin_r20, d=20, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - negbin_r20, d=20, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - negbin_r5, d=5, p=0.8, S_plus : S=0.4171, borne 0.3913
+  - negbin_r5, d=5, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - negbin_r5, d=5, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - negbin_r5, d=20, p=0.8, S_plus : S=0.4925, borne 0.4550
+  - negbin_r5, d=20, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - negbin_r5, d=20, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - poisson, d=5, p=0.8, S_plus : S=0.6402, borne 0.6106
+  - poisson, d=5, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - poisson, d=5, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - poisson, d=20, p=0.8, S_plus : S=0.7114, borne 0.6877
+  - poisson, d=20, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - poisson, d=20, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - zinb, d=5, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - zinb, d=5, p=0.95, S_plus : S=0.0000, borne 0.0000
+  - zinb, d=20, p=0.8, S_plus : S=0.2723, borne 0.2193
+  - zinb, d=20, p=0.9, S_plus : S=0.0000, borne 0.0000
+  - zinb, d=20, p=0.95, S_plus : S=0.0000, borne 0.0000
+- V3 (limite du gaussien) : 6 cellules, toutes à p=0,95 et 30/30 dégénérées, donc sans valeur de preuve sur la non-gaussianité. Aucune cellule à p=0,80 ou 0,90. L'attendu sur negbin r=2 et Dirichlet-multinomiale n'est donc ni confirmé ni infirmé.
+  - dirichlet_multinomial, d=5, N=833, p=0.95, S_minus : S=0.8444
+  - dirichlet_multinomial, d=20, N=833, p=0.95, S_minus : S=0.7129
+  - dirichlet_multinomial, d=5, N=833, p=0.95, S_plus : S=0.8887
+  - dirichlet_multinomial, d=20, N=833, p=0.95, S_plus : S=0.8185
+  - negbin_r2, d=20, N=833, p=0.95, S_plus : S=0.9194
+  - negbin_r5, d=20, N=833, p=0.95, S_plus : S=0.9267
+- V4 (svc, sans seuil, avec ξ_y=0) : S de 0.728 à 0.905, indépendant de p par construction. Détail dans `outputs/montecarlo/verdict_v4.csv`.
+- V5 (décalage, N=833, p=0,90), perte de S sur la classe -1 :
+  - class+cantelli, dirichlet_multinomial, d=5, mean_shift_0.1 : perte 0.000, FPR 0.772 à 0.804
+  - class+cantelli, dirichlet_multinomial, d=5, mean_shift_0.2 : perte 0.000, FPR 0.772 à 0.831
+  - class+cantelli, dirichlet_multinomial, d=5, overdispersion_1.0 : perte 0.000, FPR 0.772 à 0.755
+  - class+cantelli, dirichlet_multinomial, d=20, mean_shift_0.1 : perte 0.000, FPR 0.819 à 0.816
+  - class+cantelli, dirichlet_multinomial, d=20, mean_shift_0.2 : perte 0.000, FPR 0.819 à 0.813
+  - class+cantelli, dirichlet_multinomial, d=20, overdispersion_1.0 : perte 0.000, FPR 0.819 à 0.819
+  - class+cantelli, gaussian, d=5, mean_shift_0.1 : perte 0.022, FPR 0.033 à 0.033
+  - class+cantelli, gaussian, d=5, mean_shift_0.2 : perte 0.032, FPR 0.033 à 0.033
+  - class+cantelli, gaussian, d=20, mean_shift_0.1 : perte 0.005, FPR 0.000 à 0.000
+  - class+cantelli, gaussian, d=20, mean_shift_0.2 : perte 0.005, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r2, d=5, mean_shift_0.1 : perte 0.000, FPR 0.033 à 0.033
+  - class+cantelli, negbin_r2, d=5, mean_shift_0.2 : perte 0.000, FPR 0.033 à 0.033
+  - class+cantelli, negbin_r2, d=5, overdispersion_1.0 : perte 0.000, FPR 0.033 à 0.033
+  - class+cantelli, negbin_r2, d=20, mean_shift_0.1 : perte 0.000, FPR 0.222 à 0.220
+  - class+cantelli, negbin_r2, d=20, mean_shift_0.2 : perte 0.000, FPR 0.222 à 0.217
+  - class+cantelli, negbin_r2, d=20, overdispersion_1.0 : perte 0.000, FPR 0.222 à 0.222
+  - class+cantelli, negbin_r20, d=5, mean_shift_0.1 : perte 0.051, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r20, d=5, mean_shift_0.2 : perte 0.081, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r20, d=5, overdispersion_1.0 : perte -0.016, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r20, d=20, mean_shift_0.1 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r20, d=20, mean_shift_0.2 : perte 0.001, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r20, d=20, overdispersion_1.0 : perte -0.000, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r5, d=5, mean_shift_0.1 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r5, d=5, mean_shift_0.2 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r5, d=5, overdispersion_1.0 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r5, d=20, mean_shift_0.1 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r5, d=20, mean_shift_0.2 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, negbin_r5, d=20, overdispersion_1.0 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, poisson, d=5, mean_shift_0.1 : perte 0.054, FPR 0.000 à 0.000
+  - class+cantelli, poisson, d=5, mean_shift_0.2 : perte 0.084, FPR 0.000 à 0.000
+  - class+cantelli, poisson, d=20, mean_shift_0.1 : perte 0.003, FPR 0.000 à 0.000
+  - class+cantelli, poisson, d=20, mean_shift_0.2 : perte 0.003, FPR 0.000 à 0.000
+  - class+cantelli, zinb, d=5, mean_shift_0.1 : perte 0.000, FPR 0.500 à 0.500
+  - class+cantelli, zinb, d=5, mean_shift_0.2 : perte 0.000, FPR 0.500 à 0.500
+  - class+cantelli, zinb, d=5, overdispersion_1.0 : perte 0.000, FPR 0.500 à 0.500
+  - class+cantelli, zinb, d=20, mean_shift_0.1 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, zinb, d=20, mean_shift_0.2 : perte 0.000, FPR 0.000 à 0.000
+  - class+cantelli, zinb, d=20, overdispersion_1.0 : perte 0.000, FPR 0.000 à 0.000
+  - class+gaussian, dirichlet_multinomial, d=5, mean_shift_0.1 : perte -0.014, FPR 0.528 à 0.488
+  - class+gaussian, dirichlet_multinomial, d=5, mean_shift_0.2 : perte -0.023, FPR 0.528 à 0.451
+  - class+gaussian, dirichlet_multinomial, d=5, overdispersion_1.0 : perte 0.060, FPR 0.528 à 0.531
+  - class+gaussian, dirichlet_multinomial, d=20, mean_shift_0.1 : perte -0.007, FPR 0.463 à 0.442
+  - class+gaussian, dirichlet_multinomial, d=20, mean_shift_0.2 : perte -0.013, FPR 0.463 à 0.427
+  - class+gaussian, dirichlet_multinomial, d=20, overdispersion_1.0 : perte 0.067, FPR 0.463 à 0.492
+  - class+gaussian, gaussian, d=5, mean_shift_0.1 : perte 0.084, FPR 0.011 à 0.020
+  - class+gaussian, gaussian, d=5, mean_shift_0.2 : perte 0.207, FPR 0.011 à 0.032
+  - class+gaussian, gaussian, d=20, mean_shift_0.1 : perte 0.207, FPR 0.036 à 0.107
+  - class+gaussian, gaussian, d=20, mean_shift_0.2 : perte 0.505, FPR 0.036 à 0.206
+  - class+gaussian, negbin_r2, d=5, mean_shift_0.1 : perte 0.054, FPR 0.089 à 0.137
+  - class+gaussian, negbin_r2, d=5, mean_shift_0.2 : perte 0.116, FPR 0.089 à 0.194
+  - class+gaussian, negbin_r2, d=5, overdispersion_1.0 : perte 0.042, FPR 0.089 à 0.132
+  - class+gaussian, negbin_r2, d=20, mean_shift_0.1 : perte 0.117, FPR 0.080 à 0.165
+  - class+gaussian, negbin_r2, d=20, mean_shift_0.2 : perte 0.266, FPR 0.080 à 0.275
+  - class+gaussian, negbin_r2, d=20, overdispersion_1.0 : perte 0.048, FPR 0.080 à 0.115
+  - class+gaussian, negbin_r20, d=5, mean_shift_0.1 : perte 0.081, FPR 0.038 à 0.069
+  - class+gaussian, negbin_r20, d=5, mean_shift_0.2 : perte 0.185, FPR 0.038 à 0.107
+  - class+gaussian, negbin_r20, d=5, overdispersion_1.0 : perte 0.016, FPR 0.038 à 0.044
+  - class+gaussian, negbin_r20, d=20, mean_shift_0.1 : perte 0.189, FPR 0.044 à 0.119
+  - class+gaussian, negbin_r20, d=20, mean_shift_0.2 : perte 0.443, FPR 0.044 à 0.221
+  - class+gaussian, negbin_r20, d=20, overdispersion_1.0 : perte 0.015, FPR 0.044 à 0.050
+  - class+gaussian, negbin_r5, d=5, mean_shift_0.1 : perte 0.068, FPR 0.076 à 0.126
+  - class+gaussian, negbin_r5, d=5, mean_shift_0.2 : perte 0.150, FPR 0.076 à 0.187
+  - class+gaussian, negbin_r5, d=5, overdispersion_1.0 : perte 0.032, FPR 0.076 à 0.101
+  - class+gaussian, negbin_r5, d=20, mean_shift_0.1 : perte 0.149, FPR 0.058 à 0.139
+  - class+gaussian, negbin_r5, d=20, mean_shift_0.2 : perte 0.352, FPR 0.058 à 0.247
+  - class+gaussian, negbin_r5, d=20, overdispersion_1.0 : perte 0.034, FPR 0.058 à 0.076
+  - class+gaussian, poisson, d=5, mean_shift_0.1 : perte 0.088, FPR 0.026 à 0.047
+  - class+gaussian, poisson, d=5, mean_shift_0.2 : perte 0.202, FPR 0.026 à 0.076
+  - class+gaussian, poisson, d=20, mean_shift_0.1 : perte 0.206, FPR 0.036 à 0.105
+  - class+gaussian, poisson, d=20, mean_shift_0.2 : perte 0.484, FPR 0.036 à 0.198
+  - class+gaussian, zinb, d=5, mean_shift_0.1 : perte 0.042, FPR 0.026 à 0.044
+  - class+gaussian, zinb, d=5, mean_shift_0.2 : perte 0.088, FPR 0.026 à 0.066
+  - class+gaussian, zinb, d=5, overdispersion_1.0 : perte 0.030, FPR 0.026 à 0.050
+  - class+gaussian, zinb, d=20, mean_shift_0.1 : perte 0.083, FPR 0.089 à 0.159
+  - class+gaussian, zinb, d=20, mean_shift_0.2 : perte 0.185, FPR 0.089 à 0.249
+  - class+gaussian, zinb, d=20, overdispersion_1.0 : perte 0.037, FPR 0.089 à 0.122
+  - svc, dirichlet_multinomial, d=5, mean_shift_0.1 : perte -0.041, FPR 0.121 à 0.106
+  - svc, dirichlet_multinomial, d=5, mean_shift_0.2 : perte -0.073, FPR 0.121 à 0.096
+  - svc, dirichlet_multinomial, d=5, overdispersion_1.0 : perte 0.032, FPR 0.121 à 0.181
+  - svc, dirichlet_multinomial, d=20, mean_shift_0.1 : perte -0.028, FPR 0.127 à 0.119
+  - svc, dirichlet_multinomial, d=20, mean_shift_0.2 : perte -0.051, FPR 0.127 à 0.112
+  - svc, dirichlet_multinomial, d=20, overdispersion_1.0 : perte 0.044, FPR 0.127 à 0.195
+  - svc, gaussian, d=5, mean_shift_0.1 : perte 0.140, FPR 0.106 à 0.195
+  - svc, gaussian, d=5, mean_shift_0.2 : perte 0.292, FPR 0.106 à 0.321
+  - svc, gaussian, d=20, mean_shift_0.1 : perte 0.287, FPR 0.108 à 0.318
+  - svc, gaussian, d=20, mean_shift_0.2 : perte 0.550, FPR 0.108 à 0.616
+  - svc, negbin_r2, d=5, mean_shift_0.1 : perte 0.071, FPR 0.060 à 0.097
+  - svc, negbin_r2, d=5, mean_shift_0.2 : perte 0.146, FPR 0.060 à 0.143
+  - svc, negbin_r2, d=5, overdispersion_1.0 : perte 0.035, FPR 0.060 à 0.098
+  - svc, negbin_r2, d=20, mean_shift_0.1 : perte 0.162, FPR 0.093 à 0.198
+  - svc, negbin_r2, d=20, mean_shift_0.2 : perte 0.329, FPR 0.093 à 0.340
+  - svc, negbin_r2, d=20, overdispersion_1.0 : perte 0.036, FPR 0.093 à 0.141
+  - svc, negbin_r20, d=5, mean_shift_0.1 : perte 0.125, FPR 0.093 à 0.170
+  - svc, negbin_r20, d=5, mean_shift_0.2 : perte 0.254, FPR 0.093 à 0.269
+  - svc, negbin_r20, d=5, overdispersion_1.0 : perte 0.010, FPR 0.093 à 0.108
+  - svc, negbin_r20, d=20, mean_shift_0.1 : perte 0.257, FPR 0.103 à 0.287
+  - svc, negbin_r20, d=20, mean_shift_0.2 : perte 0.497, FPR 0.103 à 0.537
+  - svc, negbin_r20, d=20, overdispersion_1.0 : perte 0.011, FPR 0.103 à 0.118
+  - svc, negbin_r5, d=5, mean_shift_0.1 : perte 0.098, FPR 0.077 à 0.133
+  - svc, negbin_r5, d=5, mean_shift_0.2 : perte 0.201, FPR 0.077 à 0.204
+  - svc, negbin_r5, d=5, overdispersion_1.0 : perte 0.025, FPR 0.077 à 0.108
+  - svc, negbin_r5, d=20, mean_shift_0.1 : perte 0.211, FPR 0.098 à 0.240
+  - svc, negbin_r5, d=20, mean_shift_0.2 : perte 0.419, FPR 0.098 à 0.438
+  - svc, negbin_r5, d=20, overdispersion_1.0 : perte 0.025, FPR 0.098 à 0.132
+  - svc, poisson, d=5, mean_shift_0.1 : perte 0.139, FPR 0.096 à 0.181
+  - svc, poisson, d=5, mean_shift_0.2 : perte 0.281, FPR 0.096 à 0.293
+  - svc, poisson, d=20, mean_shift_0.1 : perte 0.281, FPR 0.106 à 0.310
+  - svc, poisson, d=20, mean_shift_0.2 : perte 0.530, FPR 0.106 à 0.587
+  - svc, zinb, d=5, mean_shift_0.1 : perte 0.039, FPR 0.015 à 0.026
+  - svc, zinb, d=5, mean_shift_0.2 : perte 0.082, FPR 0.015 à 0.041
+  - svc, zinb, d=5, overdispersion_1.0 : perte 0.029, FPR 0.015 à 0.033
+  - svc, zinb, d=20, mean_shift_0.1 : perte 0.113, FPR 0.074 à 0.141
+  - svc, zinb, d=20, mean_shift_0.2 : perte 0.233, FPR 0.074 à 0.230
+  - svc, zinb, d=20, overdispersion_1.0 : perte 0.027, FPR 0.074 à 0.110
+- Limite V5 : class+cantelli et une grande partie de class+gaussian sont dégénérés à p=0,90. Seul svc donne des pertes interprétables ici.
+- P2 de l'étape 6 : le test (k) passe, mais à p=0,90 le w appris est dégénéré (norme de l'ordre de 1e-8). Il ne prouve la garantie qu'à p=0,80.
+- v1 : non interprétable hors p = 0,80, cause : indice de séparation inférieur au seuil de faisabilité (voir étape 6b).

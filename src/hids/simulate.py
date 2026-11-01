@@ -139,21 +139,25 @@ def base_params(law, d):
     raise _unknown(law)
 
 
-def make_two_class(law, d, effect_size, rng, n=1000):
-    """Renvoie (X, y, {-1: params, +1: params}) avec n traces par classe, y dans {-1, +1}.
+def two_class_params(law, negative, effect_size):
+    """Renvoie les paramètres de la classe +1 à partir de ceux de la classe -1.
 
-    La classe +1 a des moyennes multipliées par (1+effect_size). Pour dirichlet_multinomial,
-    T est le même : seule la composition change, la première moitié des alpha est multipliée.
+    Moyennes multipliées par (1+effect_size). Pour dirichlet_multinomial, T est le même : seule la
+    composition change, la première moitié des alpha est multipliée.
     """
-    negative = base_params(law, d)
     if law == "dirichlet_multinomial":
-        if d < 2:
-            raise ValueError("dirichlet_multinomial demande d >= 2")
         alpha = np.array(negative["alpha"])
-        alpha[: d // 2] *= 1 + effect_size
-        positive = {**negative, "alpha": alpha}
-    else:
-        positive = perturb_params(law, negative, "mean_shift", effect_size)
+        if alpha.size < 2:
+            raise ValueError("dirichlet_multinomial demande d >= 2")
+        alpha[: alpha.size // 2] *= 1 + effect_size
+        return {**negative, "alpha": alpha}
+    return perturb_params(law, negative, "mean_shift", effect_size)
+
+
+def make_two_class(law, d, effect_size, rng, n=1000):
+    """Renvoie (X, y, {-1: params, +1: params}) avec n traces par classe, y dans {-1, +1}."""
+    negative = base_params(law, d)
+    positive = two_class_params(law, negative, effect_size)
     X = np.vstack([sample(law, negative, n, rng), sample(law, positive, n, rng)])
     y = np.concatenate([-np.ones(n, dtype=int), np.ones(n, dtype=int)])
     return X, y, {-1: negative, 1: positive}
