@@ -1,0 +1,8 @@
+data_root: data
+seed: 42
+split: first7
+n_values: [3]
+top_frac: 0.3
+d11_split_seed: 1101
+d11_exploration_size: 3
+d11_sealed_size: 3

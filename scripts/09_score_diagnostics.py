@@ -49,12 +49,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     parser.add_argument("--outputs", type=Path, default=ROOT / "outputs")
+    parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
 
     start = time.perf_counter()
     config = yaml.safe_load(args.config.resolve().read_text(encoding="utf-8"))
     seed = config["seed"]
-    choice = json.loads((args.outputs / "representation_cv" / "shortlist.json").read_text(encoding="utf-8"))
+    name = "shortlist_smoke.json" if args.smoke else "shortlist.json"
+    choice = json.loads((args.outputs / "representation_cv" / name).read_text(encoding="utf-8"))
     meta, y, groups, X, totals = _load(str(args.outputs), choice["n"])
     ids = meta["trace_id"].to_numpy()
 
@@ -67,7 +69,11 @@ def main():
             raise AssertionError("Une trace notée a servi à l'ajustement")
         for name, model in make_models(choice, seed, fold).items():
             kwargs = {"groups": groups[train]} if model.mode == "class_cal" else {}
-            model.fit(Z_t, y[train], **kwargs)
+            try:
+                model.fit(Z_t, y[train], **kwargs)
+            except RuntimeError:
+                degenerate.append({"modele": name, "pli": fold, "degenere": True})
+                continue
             is_degenerate = bool(model.degenere_) if model.mode == "class_cal" else bool(np.linalg.norm(model.w_) < 1e-6)
             degenerate.append({"modele": name, "pli": fold, "degenere": is_degenerate})
             if is_degenerate:

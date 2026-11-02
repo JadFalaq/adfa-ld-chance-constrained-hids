@@ -1028,3 +1028,8 @@ Tout est exploratoire. Résultats dans `outputs/extensions/`, chaque ligne porte
 - Attaque simulée par insertion, défavorable pour class : rappel à FPR 1 % de 0,526 sans insertion à 0,401, 0,242 et 0,159 pour 1 %, 5 % et 10 %. svc démarre plus bas sur ce protocole (0,263) et perd moins (0,204 à 10 %). Le seuil est lu sur les normales du pli de validation, ce qui diffère de la partie E.
 - Défavorable, résultat non interprétable : le modèle robuste à l'insertion, sur comptes bruts, est dégénéré à tous les budgets (objectif 200 = 2C, ‖w‖ ≈ 0). La contrainte robuste n'est donc pas évaluable dans cette représentation ; le rappel rapporté y vient d'un résidu numérique.
 - Balayage de ridge_c de 1e-8 à 1 : conditionnement de 4e9 à 4e2, S_Normal de 0,875 à 0,894, angle de stabilité entre plis de 0,31 à 0,26 radian. Peu de sensibilité jusqu'à 0,1. À ridge_c = 1, tous les plis sont dégénérés. 2 plis non optimaux, exclus et comptés.
+
+## Partie J — Étape 16 : rapport, traçabilité, reproduction (2026-11-02)
+
+- Index dans `docs/RESULTATS_INDEX.md`, tables et figures dans `outputs/report/`, `traceability.json` sans chemin absolu. Les lignes de l'étape 13 sont marquées absentes : le test reste scellé.
+- `scripts/run_all.py` et `Makefile` enchaînent le pipeline ; `--final` exige le verrou. L'étape 3 et la partie F ne sont pas relancées par `reproduce`, car elles ont déjà consulté le test.
