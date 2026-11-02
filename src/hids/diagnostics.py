@@ -2,6 +2,8 @@
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
+from scipy.stats import chi2, kstest, kurtosis, norm, skew
+from statsmodels.stats.diagnostic import normal_ad
 
 from hids.data import NORMAL_CLASS
 
@@ -45,3 +47,37 @@ def canonical_groups(meta, X, tau=0.9):
     labels = similarity_components(jaccard_matrix(X[is_normal]), tau)
     groups[is_normal] = [f"normal_{label}" for label in labels]
     return groups
+
+
+def normality_summary(z):
+    """Anderson-Darling, distance KS au gaussien ajusté, asymétrie, kurtosis, quantiles 1 % et 5 % contre gaussiens."""
+    z = np.asarray(z, dtype=float)
+    statistic, p_value = normal_ad(z)
+    mean, std = z.mean(), z.std(ddof=1)
+    distance = kstest(z, norm(mean, std).cdf).statistic
+    return {
+        "n": len(z),
+        "ad": float(statistic),
+        "p_ad": float(p_value),
+        "ks": float(distance),
+        "asymetrie": float(skew(z)),
+        "kurtosis": float(kurtosis(z)),
+        "q01": float(np.quantile(z, 0.01)),
+        "q01_gauss": float(mean + norm.ppf(0.01) * std),
+        "q05": float(np.quantile(z, 0.05)),
+        "q05_gauss": float(mean + norm.ppf(0.05) * std),
+    }
+
+
+def ellipse_row(d, p):
+    """Marges de chance et rayons pour (d, p). Couverture de l'ellipse de rayon κ : CDF de chi2_d en κ²."""
+    kappa = float(norm.ppf(p))
+    return {
+        "d": d,
+        "p": p,
+        "kappa_gauss": kappa,
+        "kappa_cantelli": float(np.sqrt(p / (1 - p))),
+        "rayon_gauss": float(np.sqrt(chi2.ppf(p, d))),
+        "rayon_tchebychev": float(np.sqrt(d / (1 - p))),
+        "couverture_ellipse_kappa": float(chi2.cdf(kappa**2, d)),
+    }

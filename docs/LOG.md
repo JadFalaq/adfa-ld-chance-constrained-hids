@@ -980,3 +980,12 @@
 - Fenêtres W = 76, pas 10 (24 926 fenêtres), p-valeurs NON valides à cause de la dépendance dans une trace : NB préférée pour 96,6 %, chi2 rejette NB pour 91,4 %.
 - Longueur T (Normal) : AIC log-normale 11 232, NB 11 459, la log-normale est préférée. La surdispersion augmente avec T : alpha médian 4,0, 5,9 et 8,6 par tercile.
 - Écart : 29 appels rares au lieu de 30, car seuls 29 appels atteignent 200 occurrences hors des 30 fréquents. Holm porte donc sur 59 appels. Fréquence maximale parmi les rares retenus : 2190.
+
+## Partie C — Étape 9 : diagnostics des scores out-of-fold, train seulement (2026-11-02)
+
+- Configuration : short-list (unigramme, log1p), p = 0,90. Aucune trace n'est notée par un modèle qui l'a vue (assertion).
+- Normalité rejetée pour toutes les combinaisons modèle et classe (Anderson-Darling, p < 0,001). Attack s'écarte plus que Normal pour class+gaussian : KS 0,153 contre 0,050, asymétrie -1,73 contre -0,13, kurtosis 5,6 contre 1,0.
+- Queue basse : pour class+gaussian, le quantile 1 % empirique Normal vaut -3,86 contre -3,11 gaussien, Attack -2,41 contre -1,76. C'est le côté qui compte pour la garantie : la queue réelle est plus lourde que le gaussien.
+- Par famille (descriptif, 55 à 117 traces) : normalité rejetée pour les 6 familles, asymétrie de -0,85 à -2,45.
+- Marge de Mahalanobis moyenne : class+gaussian 1,46 (Normal) et 1,56 (Attack), proches de kappa = 1,28. Note : ces scores regroupent des plis à échelles différentes.
+- Dégénérés : class+cantelli 5 plis sur 5, donc aucun score ; class_cal 1 pli sur 5. Défavorable : la normalité de class+cantelli n'est pas évaluable sur cette représentation.

@@ -76,3 +76,18 @@ def cluster_bootstrap_rate(detected, clusters, strata, n_boot, seed, level=0.95)
     tail = 100 * (1 - level) / 2
     low, high = np.percentile(hits / sizes, [tail, 100 - tail])
     return (float(low), float(high))
+
+
+def hoeffding_eps(n, delta):
+    """Demi-largeur de Hoeffding bilatérale : sqrt(ln(2/delta) / (2n))."""
+    return float(np.sqrt(np.log(2 / delta) / (2 * n)))
+
+
+def rademacher_complexity(B, R, n):
+    """Borne pour la classe linéaire ||w|| <= B, ||x|| <= R : B R / sqrt(n)."""
+    return float(B * R / np.sqrt(n))
+
+
+def rademacher_gap(B, R, n, delta):
+    """Écart de généralisation pour la perte rampe de marge 1 (Lipschitz 1) : 2 B R / sqrt(n) + sqrt(ln(1/delta) / (2n))."""
+    return float(2 * rademacher_complexity(B, R, n) + np.sqrt(np.log(1 / delta) / (2 * n)))
