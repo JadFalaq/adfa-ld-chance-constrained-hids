@@ -40,6 +40,12 @@ INK = "#333333"
 def analyse_call(y, offset, stratum, call, level, classe):
     row = {"niveau": level, "classe": classe, "appel": int(call), "strate": stratum, "n": len(y),
            "moyenne": float(np.mean(y)), "variance": float(np.var(y, ddof=1))}
+    if np.sum(y) == 0:
+        # Appel absent de cette classe : pas de modèle à ajuster, exclu et compté.
+        row.update(poisson_converge=False, nb_converge=False, zinb_converge=False, statut="tout a zero")
+        for column in ("p_lrt", "p_ct", "p_chi2_poisson", "p_chi2_nb", "p_chi2_zinb"):
+            row[column] = float("nan")
+        return row, None
     poisson_fit = fit_poisson(y, offset)
     nb = fit_nb(y, offset)
     zinb = fit_zinb(y, offset)

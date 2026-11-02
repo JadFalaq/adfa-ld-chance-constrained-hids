@@ -3,3 +3,4 @@
 | Partie | Statut | Tests | Chiffres clés | Date | Prochaine action |
 | --- | --- | --- | --- | --- | --- |
 | A | OK | 244 passed in 96.49s (0:01:36) | Short-list unigramme log1p, score 1,095 ; E9 non confirmé (73 %) ; E10 non confirmé (1,23) | 2026-11-02 | Partie B |
+| B | OK | 244 passed in 79.92s (0:01:19) | NB préférée 98,3 % (Normal, trace) ; ZINB améliore l'AIC 30,5 % ; chi2 rejette NB 64,4 % | 2026-11-02 | Partie C |

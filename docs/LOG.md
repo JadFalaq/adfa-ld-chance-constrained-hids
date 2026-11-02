@@ -971,3 +971,12 @@
 - Défavorable : à p = 0,90 gaussian, toutes les configurations n-grammes s'abstiennent sur 5 plis sur 5 (delta_V de 0,49 à 0,88, sous kappa = 1,28). Seul l'unigramme est faisable (delta_V 1,31 en moyenne, abstention 43 %).
 - Défavorable : Cantelli s'abstient partout (100 %, à p = 0,80, 0,90 et 0,95), car kappa >= 2 dépasse delta_V. Gaussian : abstention de 80 % à p = 0,80, 96 % à p = 0,90, 100 % à p = 0,95, sur la grille complète.
 - Limites : 12 ajustements non optimaux sur 4680, comptés comme dégénérés. Le choix de la short-list se fait à p = 0,90 gaussian seulement.
+
+## Partie B — Étape 8 : modèles de comptage, train seulement (2026-11-02)
+
+- Niveau trace, Normal (analyse principale, décalage log(L)) : NB préférée à Poisson (LRT, Holm) pour 98,3 % des appels. ZINB améliore l'AIC sur NB pour 30,5 %. Zéros mal prédits (plus de 3 erreurs-types) : 89,8 % avec Poisson, 10,2 % avec NB.
+- Défavorable : même NB ne décrit pas bien les comptes : le chi2 de Pearson (Holm) la rejette pour 64,4 % des appels, et ZINB pour 54,2 %. Les r estimés sont très petits (médiane 0,13 pour les fréquents, 0,07 pour les rares), bien sous le r = 2 le plus extrême simulé à l'étape 6.
+- Niveau trace, Attack (secondaire) : NB préférée pour 98,1 %, ZINB améliore l'AIC pour 75,0 %. 6 appels exclus, absents de la classe. Classe hétérogène : mélange de six familles.
+- Fenêtres W = 76, pas 10 (24 926 fenêtres), p-valeurs NON valides à cause de la dépendance dans une trace : NB préférée pour 96,6 %, chi2 rejette NB pour 91,4 %.
+- Longueur T (Normal) : AIC log-normale 11 232, NB 11 459, la log-normale est préférée. La surdispersion augmente avec T : alpha médian 4,0, 5,9 et 8,6 par tercile.
+- Écart : 29 appels rares au lieu de 30, car seuls 29 appels atteignent 200 occurrences hors des 30 fréquents. Holm porte donc sur 59 appels. Fréquence maximale parmi les rares retenus : 2190.
