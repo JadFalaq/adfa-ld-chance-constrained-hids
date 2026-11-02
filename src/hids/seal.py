@@ -13,10 +13,30 @@ from scipy.sparse import csr_matrix, load_npz
 from hids.data import NORMAL_CLASS, list_traces
 
 ROOT = Path(__file__).resolve().parents[2]
+PREREG_ROOT = ROOT
 OUTPUTS = ROOT / "outputs"
 PREREG_LOCK = ROOT / "docs" / "prereg.lock.json"
 PURPOSES = ("assignment", "exploration", "final")
 SPLIT_FILE = Path("splits") / "validation_normals_split.json"
+
+
+def sha256_file(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def check_lock(lock_path=None, root=None):
+    """Exige le verrou et la concordance de chaque SHA-256 qu'il consigne. Lève PermissionError sinon."""
+    lock_path = Path(lock_path or PREREG_LOCK)
+    root = Path(root or PREREG_ROOT)
+    if not lock_path.is_file():
+        raise PermissionError(f"purpose='final' refusé : {lock_path.name} n'existe pas")
+    entries = json.loads(lock_path.read_text(encoding="utf-8")).get("fichiers", {})
+    if not entries:
+        raise PermissionError("purpose='final' refusé : le verrou ne consigne aucun fichier")
+    for relative, expected in sorted(entries.items()):
+        path = root / relative
+        if not path.is_file() or sha256_file(path) != expected:
+            raise PermissionError(f"purpose='final' refusé : {relative} a changé depuis le verrou")
 
 
 def _list_hash(ids):
@@ -133,9 +153,12 @@ def load_test(n, purpose, grouping="category", outputs=OUTPUTS, reason=None, dat
     if purpose not in PURPOSES:
         _log(outputs, purpose, n, grouping, None, False)
         raise ValueError(f"Purpose inconnu : {purpose!r} (attendus : {', '.join(PURPOSES)})")
-    if purpose == "final" and not PREREG_LOCK.is_file():
-        _log(outputs, purpose, n, grouping, None, False)
-        raise PermissionError(f"purpose='final' refusé : {PREREG_LOCK.name} n'existe pas")
+    if purpose == "final":
+        try:
+            check_lock()
+        except PermissionError:
+            _log(outputs, purpose, n, grouping, None, False)
+            raise
 
     if n == 1:
         if data_root is None or columns is None:

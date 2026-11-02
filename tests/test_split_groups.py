@@ -49,6 +49,7 @@ def sealed_outputs(tmp_path, monkeypatch):
     lock = tmp_path / "lock.json"
     lock.write_text("{}")
     monkeypatch.setattr(seal, "PREREG_LOCK", lock)
+    monkeypatch.setattr(seal, "check_lock", lambda *args, **kwargs: None)
     return tmp_path, split, attacks
 
 

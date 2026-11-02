@@ -1014,3 +1014,8 @@
 - Défavorable, descriptif : décalage de la projection de +0,861 sigma dans le sens des fausses alarmes. S_Normal passe de 0,908 (hors échantillon, train) à 0,826 (exploration), soit 0,074 sous p = 0,90, au-delà de delta = 0,03. C'est compatible avec l'écart CV/test de l'étape 3, dont la cause reste NON établie : cette mesure ne teste aucune cause.
 - Rapport des écarts-types : 0,272. La référence out-of-fold regroupe 4 plis, un pli étant dégénéré, à queues très lourdes : l'unité sigma est donc fragile.
 - Défavorable : variante tampon kappa' = 2,143 en ABSTENTION sur tout le train (delta_ho = 1,547 < kappa'). Le décalage mesuré ne peut donc pas être compensé par ce tampon sur cette représentation. Aucune S de variante à présenter.
+
+## Partie G — Étape 11 : pré-enregistrement préparé, NON verrouillé (2026-11-02)
+
+- `docs/prereg.md` est en BROUILLON, bandeau « PROPOSÉ, non validé par l'utilisateur ». `scripts/11_freeze.py` et `scripts/13_final_eval.py` sont écrits et testés sur données synthétiques (dry-run), mais pas exécutés pour de vrai. Aucun verrou n'existe, journal inchangé à 7 lignes.
+- À savoir avant de valider : H2 (Cantelli) et H5 (tampon) sont déjà connues « non évaluables », les modèles gelés étant en abstention. H1 et H3 ne sont pas formulées à l'aveugle vis-à-vis du S_Normal = 0,826 de la moitié d'exploration, même si le scellé n'a jamais été lu.

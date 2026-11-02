@@ -44,3 +44,13 @@ def upsert_section(path, title, body):
     else:
         lines += ["", *section]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def markdown_table(frame):
+    """Tableau Markdown, sans dépendance supplémentaire."""
+    columns = [str(column) for column in frame.columns]
+    lines = ["| " + " | ".join(columns) + " |", "| " + " | ".join("---" for _ in columns) + " |"]
+    for row in frame.itertuples(index=False):
+        cells = ["" if value is None or value != value else (f"{value:.4f}" if isinstance(value, float) else str(value)) for value in row]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
