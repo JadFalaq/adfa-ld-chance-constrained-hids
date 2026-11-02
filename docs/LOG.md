@@ -1019,3 +1019,12 @@
 
 - `docs/prereg.md` est en BROUILLON, bandeau « PROPOSÉ, non validé par l'utilisateur ». `scripts/11_freeze.py` et `scripts/13_final_eval.py` sont écrits et testés sur données synthétiques (dry-run), mais pas exécutés pour de vrai. Aucun verrou n'existe, journal inchangé à 7 lignes.
 - À savoir avant de valider : H2 (Cantelli) et H5 (tampon) sont déjà connues « non évaluables », les modèles gelés étant en abstention. H1 et H3 ne sont pas formulées à l'aveugle vis-à-vis du S_Normal = 0,826 de la moitié d'exploration, même si le scellé n'a jamais été lu.
+
+## Partie H — Étape 14 : extensions EXPLORATOIRES, train seulement (2026-11-02)
+
+Tout est exploratoire. Résultats dans `outputs/extensions/`, chaque ligne porte la mention.
+
+- Incertitude de sortie : le risque baisse quand on exige une décision plus sûre (couverture 0,925 et risque 0,142 à κ = 0,25 ; couverture 0,500 et risque 0,057 à κ = 3). À κ = kappa_cantelli(0,90) = 3, la moitié des traces reste « à examiner ».
+- Attaque simulée par insertion, défavorable pour class : rappel à FPR 1 % de 0,526 sans insertion à 0,401, 0,242 et 0,159 pour 1 %, 5 % et 10 %. svc démarre plus bas sur ce protocole (0,263) et perd moins (0,204 à 10 %). Le seuil est lu sur les normales du pli de validation, ce qui diffère de la partie E.
+- Défavorable, résultat non interprétable : le modèle robuste à l'insertion, sur comptes bruts, est dégénéré à tous les budgets (objectif 200 = 2C, ‖w‖ ≈ 0). La contrainte robuste n'est donc pas évaluable dans cette représentation ; le rappel rapporté y vient d'un résidu numérique.
+- Balayage de ridge_c de 1e-8 à 1 : conditionnement de 4e9 à 4e2, S_Normal de 0,875 à 0,894, angle de stabilité entre plis de 0,31 à 0,26 radian. Peu de sensibilité jusqu'à 0,1. À ridge_c = 1, tous les plis sont dégénérés. 2 plis non optimaux, exclus et comptés.
