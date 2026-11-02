@@ -75,7 +75,7 @@ def _load_split(outputs):
     return split
 
 
-def _log(outputs, purpose, n, grouping, file_hash, allowed, reason=None):
+def _log(outputs, purpose, n, grouping, file_hash, allowed, reason=None, event=None):
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "purpose": purpose,
@@ -86,6 +86,8 @@ def _log(outputs, purpose, n, grouping, file_hash, allowed, reason=None):
     }
     if reason is not None:
         entry["reason"] = reason
+    if event is not None:
+        entry["event"] = event
     outputs.mkdir(parents=True, exist_ok=True)
     with (outputs / "seal_log.jsonl").open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
@@ -126,6 +128,38 @@ def _load_unigram(n, purpose, grouping, outputs, reason, data_root, columns):
     return matrix, selected.assign(longueur=lengths, hors_alphabet=outside)
 
 
+def log_cache(outputs, n, cache_hash):
+    """Consigne le SHA-256 du cache de l'étape 13. Ce n'est pas une ouverture de données."""
+    _log(Path(outputs), "final", n, "category", cache_hash, True, event="cache")
+
+
+def logged_cache_hash(outputs):
+    """Dernier SHA-256 de cache consigné, None s'il n'y en a pas."""
+    log = Path(outputs) / "seal_log.jsonl"
+    if not log.is_file():
+        return None
+    entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    hashes = [e["sha256"] for e in entries if e.get("event") == "cache"]
+    return hashes[-1] if hashes else None
+
+
+def plan_ids(purpose, n, data_root, outputs=OUTPUTS):
+    """Ensemble des identifiants que load_test renverrait, sans lire aucun fichier de trace ni écrire au journal.
+
+    Calculé à partir des listes de D11 et des noms de dossiers. Le résultat ne dépend pas de n.
+    """
+    if purpose not in PURPOSES:
+        raise ValueError(f"Purpose inconnu : {purpose!r} (attendus : {', '.join(PURPOSES)})")
+    frame = list_traces(data_root, split="first7")
+    test = frame[frame["split"] == "test"]
+    if purpose == "assignment":
+        return set(test["trace_id"])
+    split = _load_split(Path(outputs))
+    if purpose == "exploration":
+        return set(split["exploration"])
+    return set(split["sealed"]) | set(test.loc[test["class"] != NORMAL_CLASS, "trace_id"])
+
+
 def previous_accesses(n, purpose, grouping="category", outputs=OUTPUTS):
     """Nombre d'ouvertures déjà consignées du test pour ce n et ce purpose."""
     log = Path(outputs) / "seal_log.jsonl"
@@ -133,7 +167,7 @@ def previous_accesses(n, purpose, grouping="category", outputs=OUTPUTS):
         return 0
     entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     return sum(
-        e["allowed"] and e["n"] == n and e["purpose"] == purpose and e["grouping"] == grouping
+        e["allowed"] and e["n"] == n and e["purpose"] == purpose and e["grouping"] == grouping and "event" not in e
         for e in entries
     )
 
