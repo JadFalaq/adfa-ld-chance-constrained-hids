@@ -2,14 +2,15 @@
 import hashlib
 import json
 import warnings
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.sparse import load_npz
+from scipy.sparse import csr_matrix, load_npz
 
-from hids.data import NORMAL_CLASS
+from hids.data import NORMAL_CLASS, list_traces
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUTS = ROOT / "outputs"
@@ -70,6 +71,41 @@ def _log(outputs, purpose, n, grouping, file_hash, allowed, reason=None):
         handle.write(json.dumps(entry) + "\n")
 
 
+def _unigram_from_files(data_root, meta, columns):
+    """Unigrammes des seules traces de `meta`, colonnes gelées. Appels hors alphabet comptés, jamais ajoutés."""
+    position = {call: index for index, call in enumerate(columns)}
+    rows, cols, data, lengths, outside = [], [], [], [], []
+    for row, path in enumerate(meta["path"]):
+        tokens = Path(data_root, path).read_text().split()
+        counts = Counter(int(token) for token in tokens)
+        lengths.append(len(tokens))
+        outside.append(sum(count for call, count in counts.items() if call not in position))
+        for call, count in sorted(counts.items()):
+            if call in position:
+                rows.append(row)
+                cols.append(position[call])
+                data.append(count)
+    matrix = csr_matrix((data, (rows, cols)), shape=(len(meta), len(columns)), dtype=np.int32)
+    return matrix, lengths, outside
+
+
+def _load_unigram(n, purpose, grouping, outputs, reason, data_root, columns):
+    """Porte de lecture du test pour l'unigramme : n'ouvre QUE les fichiers que le purpose autorise (D11)."""
+    frame = list_traces(data_root, split="first7")
+    test = frame[frame["split"] == "test"].rename(columns={"class": "classe", "folder": "dossier"})
+    split = _load_split(outputs)
+    if purpose == "exploration":
+        keep = test["trace_id"].isin(split["exploration"])
+    elif purpose == "final":
+        keep = test["trace_id"].isin(split["sealed"]) | (test["classe"] != NORMAL_CLASS)
+    else:
+        raise ValueError("L'unigramme n'est disponible que pour exploration et final")
+    selected = test[keep].sort_values("trace_id").reset_index(drop=True)
+    _log(outputs, purpose, n, grouping, _list_hash(selected["trace_id"].tolist()), True, reason)
+    matrix, lengths, outside = _unigram_from_files(data_root, selected, columns)
+    return matrix, selected.assign(longueur=lengths, hors_alphabet=outside)
+
+
 def previous_accesses(n, purpose, grouping="category", outputs=OUTPUTS):
     """Nombre d'ouvertures déjà consignées du test pour ce n et ce purpose."""
     log = Path(outputs) / "seal_log.jsonl"
@@ -82,13 +118,16 @@ def previous_accesses(n, purpose, grouping="category", outputs=OUTPUTS):
     )
 
 
-def load_test(n, purpose, grouping="category", outputs=OUTPUTS, reason=None):
+def load_test(n, purpose, grouping="category", outputs=OUTPUTS, reason=None, data_root=None, columns=None):
     """Renvoie (X_test, meta_test) et consigne l'appel, y compris s'il est refusé.
 
     `reason` motive une réouverture et est écrit dans le journal.
     - "assignment" : tout le test, volet A déjà fait, avec un avertissement ;
     - "exploration" : les normales de la moitié d'exploration seulement, jamais d'attaque ni de trace scellée ;
     - "final" : la moitié scellée et les dossiers d'attaque 8 à 10, jamais la moitié d'exploration.
+
+    n = 1 (unigramme) exige `data_root` et `columns` : aucune matrice de test n'existe, seuls les fichiers
+    autorisés par le purpose sont lus.
     """
     outputs = Path(outputs)
     if purpose not in PURPOSES:
@@ -98,6 +137,10 @@ def load_test(n, purpose, grouping="category", outputs=OUTPUTS, reason=None):
         _log(outputs, purpose, n, grouping, None, False)
         raise PermissionError(f"purpose='final' refusé : {PREREG_LOCK.name} n'existe pas")
 
+    if n == 1:
+        if data_root is None or columns is None:
+            raise ValueError("n = 1 demande data_root et columns")
+        return _load_unigram(n, purpose, grouping, outputs, reason, data_root, columns)
     split = _load_split(outputs) if purpose != "assignment" else None
     folder = outputs / "datasets"
     if grouping != "category":

@@ -1007,3 +1007,10 @@
 - Favorable, sous réserve : S conditionnelle de class_cal gaussian : p = 0,90, Normal 0,913 et Attack 0,883 ; p = 0,80, Normal 0,824 et Attack 0,796. Le biais optimiste de ces CV reste limité, la sélection des colonnes étant faite dans chaque pli.
 - LOFO (p = 0,90, hyperparamètres fixes) : rf de 0,603 à 0,904 selon la famille, class_cal de 0,165 à 0,426, svc de 0,229 à 0,376. Les rappels chutent pour class_cal et svc face à une famille non vue.
 - Gel : 17 modèles, dont 6 en ABSTENTION sur tout le train (`MANIFEST.json`). class_cal gaussian p = 0,90 n'est pas en abstention (C = 1, ridge_c = 0,1).
+
+## Partie F — Décalage mesuré sur la moitié d'exploration (D11) (2026-11-02)
+
+- Un seul accès `purpose="exploration"` : 1000 normales, aucune attaque, aucune trace scellée. Journal à 7 lignes, aucune « final ». 362 appels hors alphabet du train, dans 28 traces, ignorés par la représentation gelée.
+- Défavorable, descriptif : décalage de la projection de +0,861 sigma dans le sens des fausses alarmes. S_Normal passe de 0,908 (hors échantillon, train) à 0,826 (exploration), soit 0,074 sous p = 0,90, au-delà de delta = 0,03. C'est compatible avec l'écart CV/test de l'étape 3, dont la cause reste NON établie : cette mesure ne teste aucune cause.
+- Rapport des écarts-types : 0,272. La référence out-of-fold regroupe 4 plis, un pli étant dégénéré, à queues très lourdes : l'unité sigma est donc fragile.
+- Défavorable : variante tampon kappa' = 2,143 en ABSTENTION sur tout le train (delta_ho = 1,547 < kappa'). Le décalage mesuré ne peut donc pas être compensé par ce tampon sur cette représentation. Aucune S de variante à présenter.

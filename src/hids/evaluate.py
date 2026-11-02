@@ -91,3 +91,11 @@ def rademacher_complexity(B, R, n):
 def rademacher_gap(B, R, n, delta):
     """Écart de généralisation pour la perte rampe de marge 1 (Lipschitz 1) : 2 B R / sqrt(n) + sqrt(ln(1/delta) / (2n))."""
     return float(2 * rademacher_complexity(B, R, n) + np.sqrt(np.log(1 / delta) / (2 * n)))
+
+
+def measure_shift(reference, shifted):
+    """Décalage d'une projection : (moyenne décalée - référence) / écart-type de référence, et rapport des écarts-types."""
+    reference, shifted = np.asarray(reference, dtype=float), np.asarray(shifted, dtype=float)
+    spread = reference.std(ddof=1)
+    return {"decalage_sigma": float((shifted.mean() - reference.mean()) / spread),
+            "rapport_ecarts_types": float(shifted.std(ddof=1) / spread)}
