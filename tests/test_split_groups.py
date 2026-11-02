@@ -12,7 +12,9 @@ from scipy.sparse import csr_matrix, save_npz
 from hids import seal
 from hids.data import ATTACK_CLASSES, NORMAL_CLASS
 from hids.diagnostics import canonical_groups
-from hids.features import TRANSFORMS, reduce_features, select_top, transform_counts
+from sklearn.feature_selection import mutual_info_classif
+
+from hids.features import TRANSFORMS, discrete_mutual_information, reduce_features, select_top, transform_counts
 
 ROOT = Path(__file__).resolve().parents[1]
 IDS = [f"Validation_Data_Master/UVD-{i:04d}" for i in range(4372)]
@@ -135,13 +137,32 @@ def test_reduce_reproducible_and_independent_of_row_order():
     order = np.random.default_rng(1).permutation(300)
     shuffled = reduce_features(X[order], y[order], 10, 42)
     assert first[0].tolist() == shuffled[0].tolist()
-    assert first[2] == shuffled[2]
+    assert np.array_equal(first[2], shuffled[2])
 
 
 def test_select_top_ties_and_threshold():
     scores = np.array([0.5, 0.1, 0.5, 0.9])
-    assert select_top(scores, 0.2, 2).tolist() == [3, 0]
-    assert select_top(scores, 0.95, 2).tolist() == []
+    perm_max = np.full(4, 0.2)
+    perm_mean = np.full(4, 0.1)
+    assert select_top(scores, perm_max, perm_mean, 2).tolist() == [3, 0]
+    assert select_top(scores, np.full(4, 0.95), perm_mean, 2).tolist() == []
+    assert select_top(scores, perm_max, perm_mean, 2, allowed=np.array([True, True, True, False])).tolist() == [0, 2]
+
+
+def test_fast_mutual_information_matches_sklearn():
+    X, y = informative_data()
+    reference = mutual_info_classif(X, y, discrete_features=True, random_state=0)
+    assert discrete_mutual_information(X, y) == pytest.approx(reference, abs=1e-10)
+
+
+def test_high_cardinality_noise_not_preferred_to_low_cardinality_signal():
+    rng = np.random.default_rng(0)
+    y = np.array([0] * 200 + [1] * 200)
+    noise = rng.integers(0, 40, size=400).astype(float)
+    signal = rng.binomial(1, 0.2 + 0.4 * y).astype(float)
+    assert mutual_info_classif(np.column_stack([noise, signal]), y, discrete_features=True, random_state=0)[0] > 0.04
+    indices, _, _, _ = reduce_features(csr_matrix(np.column_stack([noise, signal])), y, 1, 42)
+    assert indices.tolist() == [1]
 
 
 def test_transforms():

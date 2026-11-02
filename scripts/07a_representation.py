@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from hids.data import list_traces  # noqa: E402
-from hids.features import TRANSFORMS, build_matrix, mutual_information_scores, select_top, transform_counts  # noqa: E402
+from hids.features import TRANSFORMS, build_matrix, permutation_null, select_top, transform_counts  # noqa: E402
 from hids.moments import class_moments, regularize, report  # noqa: E402
 from hids.ngrams import read_tokens  # noqa: E402
 from hids.report import write_run_info  # noqa: E402
@@ -108,12 +108,12 @@ def main():
 
     for n in N_VALUES:
         X = load_npz(args.outputs / "datasets" / f"train_n{n}.npz")
-        scores, threshold = mutual_information_scores(X, y, seed)
-        print(f"n={n} : seuil IM {threshold:.5f}, {int(np.sum(scores > threshold))} colonnes éligibles sur {X.shape[1]}", flush=True)
+        scores, perm_max, perm_mean = permutation_null(X, y, seed)
+        eligible = int(np.sum(scores > perm_max))
+        print(f"n={n} : {eligible} colonnes éligibles sur {X.shape[1]}", flush=True)
         for K in KS:
-            indices = select_top(scores, threshold, K)
-            keff_rows.append({"n": n, "K": K, "K_eff": len(indices), "colonnes": X.shape[1],
-                              "eligibles": int(np.sum(scores > threshold)), "seuil_im": threshold})
+            indices = select_top(scores, perm_max, perm_mean, K)
+            keff_rows.append({"n": n, "K": K, "K_eff": len(indices), "colonnes": X.shape[1], "eligibles": eligible})
             if len(indices) == 0:
                 continue
             for kind in TRANSFORMS:

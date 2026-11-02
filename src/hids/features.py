@@ -2,8 +2,7 @@
 from collections import Counter
 
 import numpy as np
-from scipy.sparse import csr_matrix, diags, issparse
-from sklearn.feature_selection import mutual_info_classif
+from scipy.sparse import csc_matrix, csr_matrix, diags, issparse
 
 from hids.ngrams import ngrams_of, read_tokens
 
@@ -44,39 +43,77 @@ def _canonical_order(X, y):
     return sorted(range(X.shape[0]), key=keys.__getitem__)
 
 
-def mutual_information_scores(X_train, y_binary, seed):
-    """Renvoie (IM de chaque colonne, seuil) : seuil = quantile 95 % de l'IM sous étiquettes permutées,
+def discrete_mutual_information(X, y):
+    """IM de chaque colonne avec y binaire, en nats, identique à mutual_info_classif(discrete_features=True).
 
-    toutes colonnes et permutations confondues.
+    Calcul vectorisé sur les cases non nulles de la table de contingence, la valeur 0 étant déduite par complément.
     """
+    X = csc_matrix(X)
+    X.sum_duplicates()
+    X.eliminate_zeros()
+    y = np.asarray(y).astype(bool)
+    n, d = X.shape
+    p_pos = y.mean()
+    columns = np.repeat(np.arange(d), np.diff(X.indptr))
+    labels = y[X.indices].astype(np.int64)
+    # Une ligne par triplet (colonne, valeur, classe).
+    _, value_ids = np.unique(np.column_stack([columns, X.data]), axis=0, return_inverse=True)
+    value_ids = value_ids.ravel()
+    n_values = int(value_ids.max()) + 1 if len(value_ids) else 0
+    value_total = np.bincount(value_ids, minlength=n_values).astype(float)
+    value_pos = np.bincount(value_ids, weights=labels, minlength=n_values)
+    value_column = np.zeros(n_values, dtype=np.int64)
+    value_column[value_ids] = columns
+
+    def term(count, total, class_total):
+        with np.errstate(divide="ignore", invalid="ignore"):
+            values = count / n * np.log(count * n / (total * class_total))
+        return np.where(count > 0, values, 0.0)
+
+    n_pos = p_pos * n
+    n_neg = n - n_pos
+    scores = np.bincount(
+        value_column, weights=term(value_pos, value_total, n_pos) + term(value_total - value_pos, value_total, n_neg), minlength=d
+    )
+    zero_pos = n_pos - np.bincount(columns, weights=labels, minlength=d)
+    zero_total = n - np.diff(X.indptr).astype(float)
+    scores = scores + term(zero_pos, zero_total, n_pos) + term(zero_total - zero_pos, zero_total, n_neg)
+    return np.maximum(scores, 0.0)
+
+
+def permutation_null(X_train, y_binary, seed):
+    """Renvoie (IM, maximum et moyenne de l'IM permutée, par colonne), sur 20 permutations des étiquettes."""
     y = np.asarray(y_binary)
     order = _canonical_order(X_train, y)
     X = csr_matrix(X_train)[order]
     y = y[order]
-    scores = mutual_info_classif(X, y, discrete_features=True, random_state=0, n_jobs=-1)
+    scores = discrete_mutual_information(X, y)
     rng = np.random.default_rng(seed)
-    permuted = [
-        mutual_info_classif(X, rng.permutation(y), discrete_features=True, random_state=0, n_jobs=-1)
-        for _ in range(N_PERMUTATIONS)
-    ]
-    return scores, float(np.percentile(np.concatenate(permuted), MI_QUANTILE))
+    permuted = np.vstack([discrete_mutual_information(X, rng.permutation(y)) for _ in range(N_PERMUTATIONS)])
+    return scores, permuted.max(axis=0), permuted.mean(axis=0)
 
 
-def select_top(scores, threshold, K):
-    """Indices des K meilleures colonnes parmi celles dépassant le seuil. Égalités : plus petit indice."""
-    eligible = np.flatnonzero(scores > threshold)
-    ranked = eligible[np.lexsort((eligible, -scores[eligible]))]
-    return ranked[:K]
+def select_top(scores, perm_max, perm_mean, K, allowed=None):
+    """Éligible si l'IM dépasse le maximum de ses valeurs permutées ; K meilleurs scores IM - moyenne permutée.
+
+    Égalités : plus petit indice. `allowed` restreint aux colonnes passant le filtre de support.
+    """
+    eligible = scores > perm_max
+    if allowed is not None:
+        eligible = eligible & allowed
+    eligible = np.flatnonzero(eligible)
+    corrected = scores[eligible] - perm_mean[eligible]
+    return eligible[np.lexsort((eligible, -corrected))][:K]
 
 
 def reduce_features(X_train, y_binary, K, seed):
-    """Sélection par information mutuelle, fonction pure du train fourni, utilisable dans un pli.
+    """Sélection par information mutuelle avec null de permutation par colonne, fonction pure du train fourni.
 
-    Renvoie (indices, valeurs d'IM de toutes les colonnes, seuil, K_eff), K_eff <= K.
+    Renvoie (indices, IM de toutes les colonnes, maximum permuté par colonne, K_eff), K_eff <= K.
     """
-    scores, threshold = mutual_information_scores(X_train, y_binary, seed)
-    indices = select_top(scores, threshold, K)
-    return indices, scores, threshold, len(indices)
+    scores, perm_max, perm_mean = permutation_null(X_train, y_binary, seed)
+    indices = select_top(scores, perm_max, perm_mean, K)
+    return indices, scores, perm_max, len(indices)
 
 
 def transform_counts(X, kind, ngram_totals=None):

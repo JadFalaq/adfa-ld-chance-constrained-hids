@@ -58,13 +58,12 @@ def stratified_split(y, fit_fraction, seed, groups=None):
             target = fit_fraction * len(rows)
             count = sum(np.sum(groups[rows] == group) for group, side in assigned.items() if side)
             for group in rng.permutation(np.unique(groups[rows])):
-                group = group.item()
                 if group in assigned:
                     continue
                 assigned[group] = bool(count < target)
                 if assigned[group]:
                     count += int(np.sum(groups[rows] == group))
-        in_a = np.array([assigned[group.item()] for group in groups])
+        in_a = np.array([assigned[group] for group in groups])
     part_a, part_b = np.flatnonzero(in_a), np.flatnonzero(~in_a)
     for label in CLASSES:
         if np.sum(y[part_a] == label) < 2 or np.sum(y[part_b] == label) < 2:

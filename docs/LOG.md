@@ -962,3 +962,12 @@
 - D11 et devoir : les résultats du devoir (étape 3) ont utilisé les 4372 normales. Aucune statistique par moitié ne doit être calculée à partir de `outputs/baselines/predictions_n*.csv`.
 - Groupes canoniques : 42 groupes d'attaque (dossiers) et 712 groupes de normales (Jaccard >= 0,9 sur n = 3), plus grand groupe de 8 traces. Ils servent désormais à toutes les validations croisées et à `groups` de class_cal.
 - Représentations (description sur le train, sélection sur tout le train) : K_eff = K dans tous les cas. Sigma n'est jamais de rang plein, y compris à d/N = 0,12 : rang Normal de 38 pour n = 7, K = 100. Le ridge 1e-3 laisse un conditionnement de 3e3 à 2e5.
+
+## Partie A — Étape 7b : sélection par colonne, rang, CV groupée de class_cal (2026-11-02)
+
+- E9 NON confirmé (déclaré d'avance) : rang après suppression >= 0,9 x min(colonnes restantes, N_y - 1) dans 73,1 % des lignes, seuil 80 %.
+- E10 NON confirmé (déclaré d'avance) : la standardisation divise le conditionnement après ridge par 1,23 en médiane, seuil 10.
+- Short-list (règle déclarée d'avance) : unigramme, log1p, sans standardisation, support 1, score 1,095. Meilleur score brut de la grille : 1,135 (unigramme, log1p, standardisé, support 5), à moins de 0,05, départagé par la règle.
+- Défavorable : à p = 0,90 gaussian, toutes les configurations n-grammes s'abstiennent sur 5 plis sur 5 (delta_V de 0,49 à 0,88, sous kappa = 1,28). Seul l'unigramme est faisable (delta_V 1,31 en moyenne, abstention 43 %).
+- Défavorable : Cantelli s'abstient partout (100 %, à p = 0,80, 0,90 et 0,95), car kappa >= 2 dépasse delta_V. Gaussian : abstention de 80 % à p = 0,80, 96 % à p = 0,90, 100 % à p = 0,95, sur la grille complète.
+- Limites : 12 ajustements non optimaux sur 4680, comptés comme dégénérés. Le choix de la short-list se fait à p = 0,90 gaussian seulement.
