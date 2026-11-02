@@ -11,4 +11,5 @@
 | G | OK | 278 passed in 124.97s (0:02:04) | Brouillon prereg, freeze et 13_final_eval testés, non exécutés ; pas de verrou ; journal 7 lignes | 2026-11-02 | Partie H |
 | H | OK | 285 passed in 122.12s (0:02:02) | Exploratoire : insertion 10 % fait chuter le rappel de class de 0,526 à 0,159 ; robuste dégénéré sur comptes bruts | 2026-11-02 | Partie I |
 | I | SKIPPED | sans objet | LID-DS absent de lid_ds_path, ~/Jad-projects et ~/Downloads ; rien téléchargé | 2026-11-02 | Partie J |
-| J | OK | 289 passed in 150.93s (0:02:30) | Rapport, traçabilité, reproduction ; venv vierge : voir le bilan | 2026-11-02 | Partie K |
+| J | OK | 289 passed in 150.93s (0:02:30) | Rapport, traçabilité, reproduction ; venv vierge vérifié | 2026-11-02 | Partie K |
+| K | OK | 289 passed in 151.12s (0:02:31) | Bilan écrit ; journal 7 lignes, 1 exploration, 0 final ; pas de verrou | 2026-11-02 | Actions de l'utilisateur, voir le bilan |
