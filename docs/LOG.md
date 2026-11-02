@@ -989,3 +989,11 @@
 - Par famille (descriptif, 55 à 117 traces) : normalité rejetée pour les 6 familles, asymétrie de -0,85 à -2,45.
 - Marge de Mahalanobis moyenne : class+gaussian 1,46 (Normal) et 1,56 (Attack), proches de kappa = 1,28. Note : ces scores regroupent des plis à échelles différentes.
 - Dégénérés : class+cantelli 5 plis sur 5, donc aucun score ; class_cal 1 pli sur 5. Défavorable : la normalité de class+cantelli n'est pas évaluable sur cette représentation.
+
+## Partie D — Étape 10 : métriques discrètes et divergences, train seulement (2026-11-02)
+
+- D0 : `docs/audit.md` n'existe pas (l'audit est dans `outputs/audit/audit.md`). Les noms de fichiers (UTD-xxxx, UAD-famille-dossier-i) ne portent aucun identifiant de programme ou d'hôte : analyse par programme impossible sur ADFA-LD.
+- Noyaux : JS et Hellinger respectent la plus petite valeur propre >= -1e-8 x la plus grande. KL lissée : non positive à gamma = 0,1 et 1 (min relative -1,1e-3 et -5,9e-4). Édition VDM : voir `gram_spectres.csv`, rapporté tel quel.
+- Bruit contre action malveillante, défavorable : le seuil JS sur paires normales à a = 0,01 vaut 0,523, et seules 2,8 % des attaques du train le dépassent : la variabilité entre normales couvre presque toute la variation des attaques, sur cette distance par paire.
+- Le seuil multinomial à T fixé (T = 201) vaut 0,030. 99,6 % des attaques le dépassent, mais aussi 98,3 % des paires normales : ce seuil de bruit d'échantillonnage ne sépare donc rien. Les normales ne sont pas des tirages d'une même loi, ce qui rejoint la surdispersion de la partie B.
+- Édition sur 2000 paires de fenêtres de 76 appels : médiane 73 à coûts unitaires, 45,1 avec coût VDM (q = 1).
