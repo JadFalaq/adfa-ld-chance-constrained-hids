@@ -4,3 +4,6 @@ split: first7
 n_values: [3, 5, 7]
 top_frac: 0.3
 p_levels: [0.8, 0.9, 0.95]
+d11_split_seed: 1101
+d11_exploration_size: 1000
+d11_sealed_size: 3372

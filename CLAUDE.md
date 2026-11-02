@@ -2,7 +2,7 @@
 
 1. `ADFA-LD/`, `run.py`, `TRAINING/`, `VALIDATE/` et `PLAN_CODE.md` sont en **lecture seule**. Tout ce qui est généré va dans `outputs/` (ignoré par git), reproductible par script.
 2. **Fit sur le train uniquement** : n-grammes retenus, features, information mutuelle, VDM, μ, Σ, hyperparamètres, seuils.
-3. Tout accès aux jeux de test passe par `hids.seal.load_test(purpose)`. Il consigne l'accès dans `outputs/seal_log.jsonl`. Les purposes sont `assignment` (volet A), `final` (étape 13, après verrouillage de l'étape 11) et `exploratory`.
+3. Tout accès aux jeux de test passe par `hids.seal.load_test(purpose)`. Il consigne l'accès dans `outputs/seal_log.jsonl`. Les purposes sont `assignment` (volet A, déjà fait), `final` (étape 13, après verrouillage de l'étape 11) et `exploration` (les normales de la moitié d'exploration de D11 seulement, jamais d'attaque ni de trace scellée).
 4. L'**unité indépendante est la trace** (`trace_id` stable). Les découpages se font par trace, jamais par fenêtre. Les validations croisées sont groupées : groupe = dossier d'attaque, ou trace pour le Normal. Les incertitudes utilisent un bootstrap par grappes.
 5. Reproductibilité : seed unique dans `config.yaml`, `numpy.random.default_rng` uniquement, tri explicite partout (aucune dépendance à `PYTHONHASHSEED` ni à l'ordre de `glob`), dépendances figées dans `requirements.txt`.
 6. `pathlib` partout, aucun chemin absolu, compatible Windows et Linux.

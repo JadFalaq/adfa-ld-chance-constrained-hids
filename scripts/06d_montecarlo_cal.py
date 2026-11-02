@@ -22,6 +22,7 @@ from hids.montecarlo_cal import (  # noqa: E402
     build_cal_table,
     cal_targets,
     cal_tasks,
+    expectation_e8_prime,
     expectations,
     run_cal_task,
 )
@@ -35,6 +36,7 @@ def main():
     parser.add_argument("--processes", type=int, default=1)
     parser.add_argument("--outputs", type=Path, default=ROOT / "outputs")
     parser.add_argument("--max-tasks", type=int, default=None)
+    parser.add_argument("--reference", type=Path, default=None, help="table antérieure : ses colonnes doivent être identiques")
     args = parser.parse_args()
 
     start = time.perf_counter()
@@ -58,7 +60,14 @@ def main():
 
     table = build_cal_table(rows)
     table.to_csv(out / "table.csv", index=False, lineterminator="\n")
+    if args.reference is not None:
+        reference = pd.read_csv(args.reference)
+        current = pd.read_csv(out / "table.csv")[reference.columns]
+        pd.testing.assert_frame_equal(current, reference, check_exact=True)
+        print(f"Colonnes identiques à {args.reference.name}")
     verdict, e7 = expectations(table)
+    verdict["E8_prime"], by_ratio = expectation_e8_prime(table)
+    by_ratio.to_csv(out / "e8_prime.csv", index=False, lineterminator="\n")
     e7.to_csv(out / "e7.csv", index=False, lineterminator="\n")
     verdict["non_optimaux"] = sum(not r["copie"] and r["status"] != "optimal" for r in rows)
     (out / "verdict.json").write_text(json.dumps(verdict, indent=2, ensure_ascii=False), encoding="utf-8")

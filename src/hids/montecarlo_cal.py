@@ -7,7 +7,7 @@ from hids.models import ChanceConstrainedClassifier
 from hids.moments import class_moments
 from hids.montecarlo import C, RIDGE_C, calibrate_separation, class_params, evaluate, key_rng, true_separation
 from hids.montecarlo_hd import _draw_train, _is_degenerate, _safe_fit
-from hids.simulate import sample
+from hids.simulate import sample, true_moments
 
 CAL_GRID = {
     "laws": ("gaussian", "poisson", "negbin_r5"),
@@ -43,6 +43,12 @@ def cal_tasks(grid, seed, targets):
     return keyed
 
 
+def direction_separation(w, mu_pos, Sigma_pos, mu_neg, Sigma_neg):
+    """Séparation vraie d'une direction : wᵀ(mu₊ - mu₋) / (sqrt(wᵀΣ₊w) + sqrt(wᵀΣ₋w)). NaN si w est nul."""
+    spread = np.sqrt(w @ Sigma_pos @ w) + np.sqrt(w @ Sigma_neg @ w)
+    return float(w @ (mu_pos - mu_neg) / spread) if spread > 0 else float("nan")
+
+
 def run_cal_task(task):
     grid, seed, law_name, d, N, repetition, delta = (task[k] for k in ("grid", "seed", "law", "d", "N", "repetition", "delta"))
     law, params = class_params(law_name, d, task["effect"])
@@ -51,6 +57,8 @@ def run_cal_task(task):
     moments = class_moments(X, y)
     delta_hat = separation_index(moments[1][0], moments[1][1], moments[-1][0], moments[-1][1], RIDGE_C)
     delta_true = true_separation(law_name, d, task["effect"])
+    mu_pos, sigma_pos = true_moments(law, params[1])
+    mu_neg, sigma_neg = true_moments(law, params[-1])
     X_minus = sample(law, params[-1], grid["M"], key_rng(seed, *base_key, "frais", -1))
     X_plus = sample(law, params[1], grid["M"], key_rng(seed, *base_key, "frais", 1))
     split_seed = int(key_rng(seed, *base_key, "decoupage").integers(2**31))
@@ -64,6 +72,9 @@ def run_cal_task(task):
         else:
             degenerate = model.degenere_ if model.mode == "class_cal" else _is_degenerate(model)
             result.update(evaluate(model, X_minus, X_plus), degenere=bool(degenerate))
+            if model.mode != "svc":
+                w = model.w_a_ if model.mode == "class_cal" else model.w_
+                result["delta_dir"] = direction_separation(w, mu_pos, sigma_pos, mu_neg, sigma_neg)
         return result
 
     rows = []
@@ -93,6 +104,7 @@ def build_cal_table(rows):
     """
     frame = pd.DataFrame(rows)
     keys = ["loi", "d", "N", "d_sur_N", "delta_cible", "p", "modele"]
+    frame["biais_ho_dir"] = (frame["delta_estime"].astype(float) - frame["delta_dir"].astype(float)) / frame["delta_dir"].astype(float)
     table = []
     for values, group in frame.groupby(keys, sort=True):
         ok = group[group["status"] == "optimal"]
@@ -118,6 +130,9 @@ def build_cal_table(rows):
                 "repetitions_optimales": len(ok),
                 "part_degeneree": float(ok["degenere"].astype(bool).mean()) if len(ok) else float("nan"),
                 "ajustements_non_optimaux": int(len(group) - len(ok)),
+                "delta_dir": _mean(ok["delta_dir"]),
+                "efficacite_direction": _mean(ok["delta_dir"]) / delta_true,
+                "biais_ho_dir": _mean(ok["biais_ho_dir"].dropna()),
             }
         )
     return pd.DataFrame(table)
@@ -161,3 +176,22 @@ def expectations(table):
         .reset_index()
     )
     return {"E5": e5, "E6": e6, "E8": e8}, e7
+
+
+def expectation_e8_prime(table):
+    """E8' : biais moyen de delta_ho par rapport à delta_dir, toutes répétitions, partie B >= 100 traces."""
+    calibrated = table[table["modele"].str.startswith("class_cal")].copy()
+    calibrated["fraction"] = calibrated["modele"].str.rsplit("_", n=1).str[1].astype(float)
+    calibrated["effectif_B"] = calibrated["N"] - np.floor(calibrated["fraction"] * calibrated["N"])
+    cells = calibrated[calibrated["effectif_B"] >= 100]
+    bias = cells["biais_ho_dir"]
+    summary = {
+        "cellules": len(cells),
+        "dans_5_pct": int((bias.abs() <= 0.05).sum()),
+        "biais_min": float(bias.min()),
+        "biais_max": float(bias.max()),
+        "biais_moyen": float(bias.mean()),
+        "confirme": bool((bias.abs() <= 0.05).all()),
+    }
+    by_ratio = cells.groupby(["d_sur_N", "modele"], sort=True)[["biais_ho_dir", "efficacite_direction"]].mean().reset_index()
+    return summary, by_ratio

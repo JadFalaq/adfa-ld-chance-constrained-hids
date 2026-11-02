@@ -131,12 +131,13 @@ def test_features_same_across_hash_seeds(tmp_path, real_outputs):
     assert sha256(other / "datasets" / "features_n3.tsv") == sha256(real_outputs / "datasets" / "features_n3.tsv")
 
 
+@pytest.mark.filterwarnings("ignore::UserWarning")
 def test_no_test_trace_in_train_and_same_columns(real_outputs):
     datasets = real_outputs / "datasets"
     train_meta = pd.read_csv(datasets / "train_meta.csv")
     for n in (3, 5, 7):
         train = load_npz(datasets / f"train_n{n}.npz")
-        test, test_meta = seal.load_test(n, "exploratory", outputs=real_outputs)
+        test, test_meta = seal.load_test(n, "assignment", outputs=real_outputs)
         n_features = sum(1 for _ in (datasets / f"features_n{n}.tsv").open(encoding="utf-8")) - 1
         assert train.shape == (len(train_meta), n_features)
         assert test.shape == (len(test_meta), n_features)
@@ -192,7 +193,8 @@ def test_seal_logs_and_guards(tmp_path, monkeypatch, real_outputs):
         seal.load_test(3, "final", outputs=outputs)
     with pytest.raises(ValueError):
         seal.load_test(3, "autre", outputs=outputs)
-    seal.load_test(3, "assignment", outputs=outputs)
+    with pytest.warns(UserWarning, match="assignment"):
+        seal.load_test(3, "assignment", outputs=outputs)
     log = pd.read_json(outputs / "seal_log.jsonl", lines=True)
     assert log["purpose"].tolist() == ["final", "autre", "assignment"]
     assert log["allowed"].tolist() == [False, False, True]

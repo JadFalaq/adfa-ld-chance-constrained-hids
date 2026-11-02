@@ -171,7 +171,8 @@ def test_load_test_writes_reason(tmp_path):
     folder.mkdir()
     save_npz(folder / "test_n3.npz", csr_matrix(np.eye(2)))
     pd.DataFrame({"classe": ["A", "B"]}).to_csv(folder / "test_meta.csv", index=False)
-    seal.load_test(3, "assignment", outputs=tmp_path, reason="motif")
+    with pytest.warns(UserWarning):
+        seal.load_test(3, "assignment", outputs=tmp_path, reason="motif")
     entry = json.loads((tmp_path / "seal_log.jsonl").read_text().splitlines()[-1])
     assert entry["reason"] == "motif"
 

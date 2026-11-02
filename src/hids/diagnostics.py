@@ -3,6 +3,8 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
+from hids.data import NORMAL_CLASS
+
 
 def jaccard_matrix(X):
     """Jaccard entre toutes les lignes de X binarisée. Deux lignes vides valent 0 par convention."""
@@ -34,3 +36,12 @@ def subsample_normals(train_index, is_normal, frac, rng):
     shuffled = rng.permutation(normals)
     kept = shuffled[: int(np.floor(frac * len(normals)))]
     return np.sort(np.concatenate([attacks, kept]))
+
+
+def canonical_groups(meta, X, tau=0.9):
+    """Groupe de chaque trace : dossier pour une attaque, composante de Jaccard >= tau pour une normale."""
+    is_normal = (meta["classe"] == NORMAL_CLASS).to_numpy()
+    groups = meta["dossier"].to_numpy(dtype=object).copy()
+    labels = similarity_components(jaccard_matrix(X[is_normal]), tau)
+    groups[is_normal] = [f"normal_{label}" for label in labels]
+    return groups
