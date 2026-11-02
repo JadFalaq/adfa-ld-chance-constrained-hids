@@ -997,3 +997,13 @@
 - Bruit contre action malveillante, défavorable : le seuil JS sur paires normales à a = 0,01 vaut 0,523, et seules 2,8 % des attaques du train le dépassent : la variabilité entre normales couvre presque toute la variation des attaques, sur cette distance par paire.
 - Le seuil multinomial à T fixé (T = 201) vaut 0,030. 99,6 % des attaques le dépassent, mais aussi 98,3 % des paires normales : ce seuil de bruit d'échantillonnage ne sépare donc rien. Les normales ne sont pas des tirages d'une même loi, ce qui rejoint la surdispersion de la partie B.
 - Édition sur 2000 paires de fenêtres de 76 appels : médiane 73 à coûts unitaires, 45,1 avec coût VDM (q = 1).
+
+## Partie E — Étape 12 : entraînement réel et baselines, train seulement (2026-11-02)
+
+- CV imbriquée groupée (externe 5, interne 3), 9 configurations pour chaque modèle sauf STIDE, sans hyperparamètre. Temps total 98 s, voir `oof_summary.csv`. Représentation : unigramme log1p.
+- Rappel à FPR 1 % (seuil lu sur le train, IC par groupes) : rf 0,828 [0,786 ; 0,868] ; svc 0,701 [0,661 ; 0,739] ; class gaussian p = 0,90 0,636 [0,590 ; 0,685] ; ls (provisoire) 0,616 ; class gaussian p = 0,80 0,562 ; class_cal gaussian p = 0,80 0,541 [0,492 ; 0,595] ; class_cal gaussian p = 0,90 0,490 [0,358 ; 0,619] ; hybrid 0,349 ; stide 0,210 [0,179 ; 0,238].
+- Défavorable : le modèle principal class_cal est nettement sous rf et svc sur ce critère. Ces écarts ne testent pas H4, qui reste pour le test scellé.
+- Défavorable : Cantelli s'abstient à 100 % en class_cal et, à p >= 0,90, en class. class_cal gaussian s'abstient à 100 % à p = 0,95 et à 20 % à p = 0,90.
+- Favorable, sous réserve : S conditionnelle de class_cal gaussian : p = 0,90, Normal 0,913 et Attack 0,883 ; p = 0,80, Normal 0,824 et Attack 0,796. Le biais optimiste de ces CV reste limité, la sélection des colonnes étant faite dans chaque pli.
+- LOFO (p = 0,90, hyperparamètres fixes) : rf de 0,603 à 0,904 selon la famille, class_cal de 0,165 à 0,426, svc de 0,229 à 0,376. Les rappels chutent pour class_cal et svc face à une famille non vue.
+- Gel : 17 modèles, dont 6 en ABSTENTION sur tout le train (`MANIFEST.json`). class_cal gaussian p = 0,90 n'est pas en abstention (C = 1, ridge_c = 0,1).

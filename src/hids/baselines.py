@@ -98,3 +98,19 @@ def check_dataset(matrix, meta, expected_classes, n_columns=None):
         raise AssertionError(f"{matrix.shape[0]} lignes pour {len(meta)} traces")
     if n_columns is not None and matrix.shape[1] != n_columns:
         raise AssertionError(f"{matrix.shape[1]} colonnes, {n_columns} attendues")
+
+
+def stide_windows(tokens, width=6):
+    """Fenêtres d'une trace, sous forme de tuples."""
+    return [tuple(tokens[i : i + width]) for i in range(len(tokens) - width + 1)]
+
+
+def stide_database(traces, width=6):
+    """Ensemble des séquences normales d'entraînement."""
+    return {window for tokens in traces for window in stide_windows(tokens, width)}
+
+
+def stide_score(tokens, database, width=6):
+    """Taux de non-appariement des fenêtres de la trace avec la base. Trace trop courte : 0."""
+    windows = stide_windows(tokens, width)
+    return sum(window not in database for window in windows) / len(windows) if windows else 0.0

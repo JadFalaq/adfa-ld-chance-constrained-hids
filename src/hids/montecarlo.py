@@ -311,7 +311,7 @@ def run_tasks(keyed_tasks, worker, raw_path, fingerprint, processes=1, max_tasks
             with ProcessPoolExecutor(max_workers=processes) as pool:
                 for future in as_completed([pool.submit(worker, task) for task in pending]):
                     record(future.result())
-    return [row for key in sorted(finished, key=str) for row in finished[key]["rows"]]
+    return [row for key in sorted(finished, key=str) for row in finished[key].get("rows", [])]
 
 
 def grid_fingerprint(*payload):

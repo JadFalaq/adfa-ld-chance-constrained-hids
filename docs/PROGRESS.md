@@ -6,3 +6,4 @@
 | B | OK | 244 passed in 79.92s (0:01:19) | NB préférée 98,3 % (Normal, trace) ; ZINB améliore l'AIC 30,5 % ; chi2 rejette NB 64,4 % | 2026-11-02 | Partie C |
 | C | OK | 250 passed in 113.15s (0:01:53) | Normalité rejetée partout ; queue basse plus lourde ; class+cantelli dégénéré 5/5 | 2026-11-02 | Partie D |
 | D | OK | 259 passed in 104.69s (0:01:44) | Seuil JS paires 0,523 : 2,8 % des attaques au-dessus ; noyaux JS et Hellinger positifs ; KL non positive | 2026-11-02 | Partie E |
+| E | OK | 266 passed in 117.64s (0:01:57) | Rappel FPR 1 % : rf 0,828, svc 0,701, class_cal p=0,90 0,490 ; 6 modèles sur 17 en ABSTENTION | 2026-11-02 | Partie F |
