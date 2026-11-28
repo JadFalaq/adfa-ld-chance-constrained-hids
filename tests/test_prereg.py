@@ -78,8 +78,11 @@ def test_dry_run_final_eval_is_synthetic():
     assert "dry-run terminé" in result.stdout
 
 
-def test_real_lock_absent():
-    assert not (ROOT / "docs" / "prereg.lock.json").exists()
+def test_real_lock_matches_current_files():
+    """Depuis le gel (tag prereg-v1), le verrou existe : tout fichier qu'il consigne doit rester inchangé."""
+    if not (ROOT / "docs" / "prereg.lock.json").exists():
+        pytest.skip("verrou absent : gel non effectué")
+    seal.check_lock(ROOT / "docs" / "prereg.lock.json", ROOT)
 
 
 def test_final_eval_requires_explicit_option():

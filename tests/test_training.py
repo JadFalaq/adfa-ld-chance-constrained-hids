@@ -117,5 +117,5 @@ def test_threshold_transfers_across_model_scales():
     # écart toléré d'au plus un échantillon sur len(held).
     fpr_small = np.mean(small.decision_function(held) > center + unit_threshold * spread)
     fpr_large = np.mean(large.decision_function(held) > threshold_large)
-    assert abs(fpr_large - fpr_small) <= 1 / len(held)
+    assert abs(fpr_large - fpr_small) <= 1 / len(held) + 1e-12
     assert fpr_large <= 0.01

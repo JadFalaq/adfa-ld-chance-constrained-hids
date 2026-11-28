@@ -40,6 +40,9 @@ def test_no_absolute_path_or_key_in_report(smoke_outputs):
             assert not pattern.search(path.read_text(encoding="utf-8")), path.name
 
 
-def test_final_refused_without_lock():
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_all.py"), "--final"], capture_output=True, text=True)
-    assert result.returncode != 0 and "prereg.lock.json" in result.stderr
+def test_final_mode_guarded_without_running_it():
+    # Ne lance jamais le vrai --final : le test scellé a déjà été ouvert. On vérifie la garde et le refus de --smoke --final.
+    source = (ROOT / "scripts" / "run_all.py").read_text(encoding="utf-8")
+    assert 'if not (ROOT / "docs" / "prereg.lock.json").is_file():' in source
+    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_all.py"), "--smoke", "--final", "--outputs", "x"], capture_output=True, text=True)
+    assert result.returncode != 0 and "--final" in result.stderr
