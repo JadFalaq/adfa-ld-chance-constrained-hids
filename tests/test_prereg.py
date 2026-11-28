@@ -85,3 +85,88 @@ def test_real_lock_absent():
 def test_final_eval_requires_explicit_option():
     result = subprocess.run([sys.executable, str(ROOT / "scripts" / "13_final_eval.py")], capture_output=True, text=True)
     assert result.returncode != 0
+
+
+def load_final():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("final_eval_seq", ROOT / "scripts" / "13_final_eval.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def mini(tmp_path, monkeypatch):
+    """Mini jeu synthétique placé dans un dépôt git temporaire, comme le vrai projet."""
+    monkeypatch.setattr(seal, "PREREG_LOCK", seal.PREREG_LOCK)
+    monkeypatch.setattr(seal, "PREREG_ROOT", seal.PREREG_ROOT)
+    module = load_final()
+    outputs, data, oof, counts = module.build_dry_run(tmp_path)
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "prereg.md").write_text("brouillon")
+    (outputs / "datasets").mkdir()
+    (outputs / "datasets" / "train_meta.csv").write_text("x")
+    (outputs / "representation_cv" / "shortlist.json").write_text("{}")
+    (tmp_path / ".gitignore").write_text("outputs/\ndata/\n")
+    (tmp_path / "prereg.lock.json").unlink()
+
+    def git(*args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout
+
+    git("init")
+    git("add", "-A")
+    git("commit", "-m", "base")
+    monkeypatch.setattr(seal, "PREREG_LOCK", tmp_path / "docs" / "prereg.lock.json")
+    monkeypatch.setattr(seal, "PREREG_ROOT", tmp_path)
+    return module, tmp_path, outputs, data, oof, counts, git
+
+
+def approve_and_freeze(root, git):
+    (root / "docs" / "USER_APPROVAL.txt").write_text("approuvé")
+    git("add", "docs/USER_APPROVAL.txt")
+    git("commit", "-m", "approbation")
+    path = load_freeze().freeze(root)
+    assert git("status", "--porcelain").strip() == "?? docs/prereg.lock.json"
+    git("add", "docs/prereg.lock.json")
+    git("commit", "-m", "verrou")
+    git("tag", "prereg-v1")
+    return path
+
+
+def test_full_sequence_approval_freeze_commit_final(mini):
+    module, root, outputs, data, oof, counts, git = mini
+    approve_and_freeze(root, git)
+    assert git("status", "--porcelain").strip() == ""
+    module.evaluate(outputs, data, root / "docs" / "results_final.md", 0, counts, oof)
+    assert (outputs / "final" / "hypotheses.csv").is_file()
+    entries = [json.loads(line) for line in (outputs / "seal_log.jsonl").read_text().splitlines()]
+    assert [e.get("event") for e in entries] == [None, "cache"] and entries[0]["allowed"] is True
+    assert git("status", "--porcelain").strip() == "?? docs/results_final.md"
+
+
+def test_uncommitted_lock_does_not_block_final(mini):
+    module, root, outputs, data, oof, counts, git = mini
+    (root / "docs" / "USER_APPROVAL.txt").write_text("ok")
+    git("add", "-A")
+    git("commit", "-m", "approbation")
+    load_freeze().freeze(root)
+    module.evaluate(outputs, data, root / "docs" / "results_final.md", 0, counts, oof)
+    assert (outputs / "final" / "par_modele.csv").is_file()
+
+
+@pytest.mark.parametrize("case", ["sans_verrou", "config_change", "modele_altere", "deja_ouvert"])
+def test_every_refusal_precedes_any_trace_read(mini, monkeypatch, case):
+    module, root, outputs, data, oof, counts, git = mini
+    if case != "sans_verrou":
+        approve_and_freeze(root, git)
+    if case == "config_change":
+        (root / "config.yaml").write_text("change")
+    if case == "modele_altere":
+        next((outputs / "models").glob("svc*.pkl")).write_bytes(b"altere")
+    if case == "deja_ouvert":
+        (outputs / "seal_log.jsonl").write_text(json.dumps({"allowed": True, "n": 1, "purpose": "final", "grouping": "category"}) + "\n")
+    monkeypatch.setattr(seal, "_unigram_from_files", lambda *args: pytest.fail("trace lue avant le refus"))
+    with pytest.raises((PermissionError, ValueError, SystemExit)):
+        module.evaluate(outputs, data, root / "docs" / "results_final.md", 0, counts, oof)
+    assert not (outputs / "final_cache").exists()
