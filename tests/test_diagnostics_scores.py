@@ -45,3 +45,23 @@ def test_rademacher_by_hand():
 def test_normality_summary_shape():
     summary = normality_summary(np.random.default_rng(3).normal(size=2000))
     assert summary["n"] == 2000 and abs(summary["asymetrie"]) < 0.3 and summary["ks"] < 0.05
+
+
+def test_strata_table_hand_example():
+    from hids.diagnostics import strata_table
+
+    satisfied = [True, False, True, True, False, False]
+    has_rare = [True, True, True, False, False, False]
+    lengths = [10, 100, 1000, 10, 100, 1000]
+    rows, edges = strata_table(satisfied, has_rare, lengths, edges=[50, 500])
+    by_key = {(r["appel_rare"], r["tranche_longueur"]): r for r in rows}
+    assert by_key[(True, "toutes")]["S"] == pytest.approx(2 / 3) and by_key[(False, "toutes")]["S"] == pytest.approx(1 / 3)
+    assert by_key[(False, 0)]["S"] == 1.0 and by_key[(False, 2)]["traces"] == 1
+    assert edges.tolist() == [50, 500]
+
+
+def test_strata_script_reads_no_sealed_data():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "scripts" / "17_strates_rares.py").read_text(encoding="utf-8")
+    assert "load_test" not in source and "final_cache" not in source

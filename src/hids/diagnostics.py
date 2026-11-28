@@ -81,3 +81,24 @@ def ellipse_row(d, p):
         "rayon_tchebychev": float(np.sqrt(d / (1 - p))),
         "couverture_ellipse_kappa": float(chi2.cdf(kappa**2, d)),
     }
+
+
+def strata_table(satisfied, has_rare, lengths, n_length_bins=3, edges=None):
+    """S par strate (appel rare présent ou non) et par tranche de longueur. `edges` fixe les bornes de longueur.
+
+    Renvoie (lignes, bornes) ; les bornes par défaut sont les quantiles de `lengths`.
+    """
+    satisfied, has_rare, lengths = np.asarray(satisfied, bool), np.asarray(has_rare, bool), np.asarray(lengths, float)
+    if edges is None:
+        edges = np.quantile(lengths, np.linspace(0, 1, n_length_bins + 1)[1:-1])
+    bins = np.digitize(lengths, edges)
+    rows = []
+    for rare in (True, False):
+        for level in range(len(edges) + 1):
+            mask = (has_rare == rare) & (bins == level)
+            rows.append({"appel_rare": rare, "tranche_longueur": level, "traces": int(mask.sum()),
+                         "S": float(satisfied[mask].mean()) if mask.any() else float("nan")})
+        mask = has_rare == rare
+        rows.append({"appel_rare": rare, "tranche_longueur": "toutes", "traces": int(mask.sum()),
+                     "S": float(satisfied[mask].mean()) if mask.any() else float("nan")})
+    return rows, np.asarray(edges)

@@ -147,7 +147,34 @@ H1 et H3 ont été formulées après la mesure sur la moitié d'exploration : le
 3. **La faisabilité se prédit avant tout apprentissage** par δ* > κ. C'est le résultat méthodologique le plus robuste du travail, validé en simulation et cohérent avec toutes les abstentions observées sur données réelles.
 4. **Pour la détection seule, une forêt aléatoire domine** le modèle de chance comme le SVM linéaire.
 
-## 9. Limites
+## 9. Analyse postérieure : où se loge le décalage
+
+Cette analyse est **exploratoire et postérieure** : elle a été conçue après les résultats et n'utilise que le train et la moitié d'exploration déjà ouverte. Le test scellé n'a pas été relu.
+
+| Strate (normales) | S train, hors pli | S exploration |
+| --- | --- | --- |
+| Avec appel rare du train | 0,924 (357 traces) | 0,915 (662 traces) |
+| Sans appel rare du train | 0,890 (309 traces) | **0,651** (338 traces) |
+
+- **Le décalage se loge entièrement dans les traces sans appel rare.** Les traces qui contiennent un appel rare restent stables.
+- **La longueur n'explique pas l'écart :** S chute dans les trois tranches de longueur. En régression logistique, la présence d'un appel rare a un coefficient de 1,82 [1,46 ; 2,18], contre -0,19 [-0,39 ; 0,01] pour log(longueur).
+- **La composition non plus :** la part de traces avec appel rare augmente en exploration, ce qui devrait améliorer S.
+- **Signature :** le score moyen des traces sans appel rare se déplace de +3,9 vers l'attaque. Le déplacement vient d'appels courants : moins de pread64 (180) et de brk (45), deux appels que le modèle associe au normal, et plus de _newselect (142) et de time (13), associés à l'attaque, en supposant la table i386.
+
+**Hypothèse, non testée :** la présence d'un appel rare signale des programmes au profil stable, tandis que les traces sans appel rare de la validation viennent d'un autre mélange de programmes. ADFA-LD ne contient pas d'identifiant de programme, ce qui empêche de le vérifier directement.
+
+## 10. Perspectives
+
+Toute amélioration doit être développée sur le train et validée sur des **données nouvelles**, jamais sur le test scellé, qui a déjà servi au test confirmatoire.
+
+1. **Contraintes de chance robustes à la distribution.** Garantir S ≥ p pour toute loi dans un voisinage (boule de Wasserstein, moments incertains), au lieu de μ et Σ ponctuels. C'est la réponse théorique directe au décalage, là où le tampon mesuré κ′ s'est révélé infaisable.
+2. **Représentation plus séparatrice.** L'unigramme a été retenu parce qu'il était le seul faisable. Une représentation qui augmente δ* (TF-IDF, n-grammes hachés, plongements de séquences) pourrait rendre la règle de Cantelli faisable. La forêt aléatoire, à 0,83 de rappel, montre que l'information existe.
+3. **Exploiter la piste des appels rares.** Une strate « sans appel rare » traitée à part, ou des features de profil de programme (appels d'attente, lectures positionnées), pourraient réduire la sensibilité au décalage. À tester d'abord sur d'autres données.
+4. **Calibration conforme et calibration sur les normales seules.** La première remplace l'hypothèse gaussienne par une garantie sans loi, sous échangeabilité. La seconde, sur une fenêtre de normales récentes, suivrait le décalage en déploiement, mais change la question de recherche.
+5. **Validité externe sur LID-DS.** Elle teste si le décalage et la règle de faisabilité δ* > κ se retrouvent sur une autre collection, plus récente et avec des scénarios documentés.
+6. **Compléments hors code :** la définition LS-PSVC du cours, la matrice de références (point 14 du plan), la rédaction complète des preuves (point 1).
+
+## 11. Limites
 
 - **Pas d'identifiant de session :** des quasi-doublons peuvent relier les moitiés d'exploration et scellée.
 - **18 grappes d'attaque seulement :** les intervalles sur Attack sont larges et approximatifs.
@@ -156,7 +183,7 @@ H1 et H3 ont été formulées après la mesure sur la moitié d'exploration : le
 - **Le mode LS-PSVC repose sur une définition provisoire**, à remplacer par celle du cours.
 - **H4, test confirmatoire de l'utilité, est perdu** à cause du défaut de seuil.
 
-## 10. Reproduction
+## 12. Reproduction
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt

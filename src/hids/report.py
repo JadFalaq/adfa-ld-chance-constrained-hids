@@ -88,6 +88,8 @@ RESULTS = (
     ("extensions/balayage_ridge.csv", "partie H", "exploratoire"),
     ("final/par_modele.csv", "étape 13", "confirmatoire"),
     ("final/hypotheses.csv", "étape 13", "confirmatoire"),
+    ("results_v2/oof_summary.csv", "après étape 13", "descriptif, seuil corrigé"),
+    ("strates/strates.csv", "piste 4", "exploratoire, postérieur"),
 )
 FIGURES = (
     ("montecarlo_v1/S_vs_p.png", "étape 6"), ("montecarlo/S_vs_p.png", "étape 6b"), ("representation/spectres.png", "étape 7a"),

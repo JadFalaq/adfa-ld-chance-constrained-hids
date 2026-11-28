@@ -27,12 +27,14 @@
 | `outputs/extensions/insertion_simulee.csv` | partie H | exploratoire | oui |
 | `outputs/extensions/insertion_robuste.csv` | partie H | exploratoire | oui |
 | `outputs/extensions/balayage_ridge.csv` | partie H | exploratoire | oui |
-| `outputs/final/par_modele.csv` | étape 13 | confirmatoire | non |
-| `outputs/final/hypotheses.csv` | étape 13 | confirmatoire | non |
+| `outputs/final/par_modele.csv` | étape 13 | confirmatoire | oui |
+| `outputs/final/hypotheses.csv` | étape 13 | confirmatoire | oui |
+| `outputs/results_v2/oof_summary.csv` | après étape 13 | descriptif, seuil corrigé | oui |
+| `outputs/strates/strates.csv` | piste 4 | exploratoire, postérieur | oui |
 | `outputs/montecarlo_v1/S_vs_p.png` | étape 6 | figure | oui |
 | `outputs/montecarlo/S_vs_p.png` | étape 6b | figure | oui |
 | `outputs/representation/spectres.png` | étape 7a | figure | oui |
 | `outputs/counts/rootogramme.png` | partie B | figure | oui |
 | `outputs/counts/dispersion_moyenne.png` | partie B | figure | oui |
 | `outputs/scores/qqplot.png` | partie C | figure | oui |
-| `outputs/final/resultats.png` | étape 13 | figure | non |
+| `outputs/final/resultats.png` | étape 13 | figure | oui |
