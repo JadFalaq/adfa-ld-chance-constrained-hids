@@ -1,0 +1,31 @@
+{
+  "fichiers": {
+    "docs/prereg.md": "437a9d62722e0d44730ddb933917d0c835e1747d9ef089044de33b552a79cd6f",
+    "config.yaml": "c5a7955d63f8a8645f22f10e1affc177050cb2e114a904ea6c23d50988d48b33",
+    "outputs/datasets/train_meta.csv": "143ea89730555b7ac46ace10c667314ca7744574f2fb72eac3dc52eb8a85db8a",
+    "outputs/splits/validation_normals_split.json": "87e08769a566c95956630002d54ee781e7d7216474256b71e1e5a0ef51d11ce8",
+    "outputs/representation_cv/shortlist.json": "65b748a870e27b631f9b81f5d41f62e552fbce9cbc704b3de87c2fec1702185c",
+    "outputs/representation_cv/alphabet.json": "a0da3696026928d0297f0fbe0872e2fcab11ffa502e90394f0326a3b8d276053",
+    "outputs/models/MANIFEST.json": "e1c9e4820d6170a949c610fd17c38be941f81f92b8a165cdbec32f4941c8eb1e",
+    "outputs/models/class_cal_p0.8_gaussian.pkl": "ab4abc436d58f49b8377ea8653599f3fd4fd78ffa6667130b0c59529f8422b40",
+    "outputs/models/class_cal_p0.8_cantelli.pkl": "4bbd541a72c7ba279ab9650e41103ca0ef6160eb7429d39f98ef2456f1aa734d",
+    "outputs/models/class_cal_p0.9_gaussian.pkl": "d62087c8dba1cc7ebc219169db486d19d5976de69372d41cd5acceed603b832c",
+    "outputs/models/class_cal_p0.9_cantelli.pkl": "46831c9a261a244bff7873922dd0a14270adfefc08b6e87907559e9abf62f825",
+    "outputs/models/class_cal_p0.95_gaussian.pkl": "4c21b9db5b1e0eb49e8859877248f9300b4e9e10b51069e18c36a4f28566fa78",
+    "outputs/models/class_cal_p0.95_cantelli.pkl": "f8ac0c97360a231b2fe91805c6a4bb4f91c8e6b0146fa0d0678b58aba5fba0c8",
+    "outputs/models/class_p0.8_gaussian.pkl": "8db6a08e6edda6d221d0b18abc9cde1afb5def76debee90ae36901214b756d2c",
+    "outputs/models/class_p0.8_cantelli.pkl": "32eeb93c9e22fa63476a73f7672d4215993935a5f14f90e699f984e91a455108",
+    "outputs/models/class_p0.9_gaussian.pkl": "448f63a339a7cf55d0746da66018a941cdc19c502303ab3198fdfb7c5ae9ccdd",
+    "outputs/models/class_p0.9_cantelli.pkl": "a3abb9f0ff46e3da96ce39f38f4dd88cb746b73ef9a0bcb5875624c6ecc7596f",
+    "outputs/models/class_p0.95_gaussian.pkl": "4147908876c51eed064db6653a4ca64a0ba9bb9435e2cf3ed4d09efbace07bf2",
+    "outputs/models/class_p0.95_cantelli.pkl": "761407581d364259e903280e7415a46ce008e313add9c504a60d9479f8c60689",
+    "outputs/models/hybrid_p0.9_gaussian.pkl": "69b414a70d77c0f030b1212b01b9beff2a13492f8693b82155b8ae579d6110d8",
+    "outputs/models/ls_p0.9_gaussian.pkl": "f7c1fd63111c85358db6aa17f9b42856ab3802faade0bf61fbf3f852ce7aa902",
+    "outputs/models/svc.pkl": "e5dfc3f3c97633f15faedaa3ee1a8e4a46e17f5ef12b466552c803aff4838941",
+    "outputs/models/rf.pkl": "9aef9613847eaa1d46373cf84d6153ecfa52fd00ee94059e96785fa6fee6a1b7",
+    "outputs/models/stide.pkl": "8a474fa8e03ce627d80e1a491b257df44b3ca5cc434d210689cad7b5742552c2",
+    "outputs/models/class_cal_tampon_p0.9_gaussian.pkl": "de57a5e896883a848baa9d33f6115b112576627135753c1d1faff79f2c130971"
+  },
+  "git": "ef0a6003e626bfd3cc76dedd899dc432e02f785d",
+  "sha256_verrou": "df2c44b3c13668c37ce8fe75e48fe31b463335277c6805482c0b0391686cf6e8"
+}
