@@ -29,5 +29,6 @@ Tout accès au test passe par `hids.seal.load_test` et s'écrit dans `outputs/se
 - `docs/LOG.md` : journal, avec les résultats défavorables à égalité avec les favorables.
 - `docs/DEVIATIONS.md` : écarts au plan et critères mal posés.
 - `docs/DECISIONS_A_VALIDER.md` : décisions à valider.
+- `docs/RAPPORT_FINAL.md` : rapport final du projet.
 - `docs/RAPPORT_AUTONOME.md` : bilan du mode autonome.
 - `docs/prereg.md` : pré-enregistrement en brouillon.
