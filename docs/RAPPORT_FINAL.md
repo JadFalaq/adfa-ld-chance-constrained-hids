@@ -26,7 +26,7 @@ Le dossier de validation compte 4372 normales, et non 4373 : le 4373e fichier es
 **Règles appliquées partout :**
 - Tout ce qui est appris (colonnes, moments, hyperparamètres, seuils) l'est sur l'entraînement seul.
 - L'unité indépendante est la trace. Les validations croisées sont groupées : groupe = dossier pour une attaque, composante de similarité de Jaccard ≥ 0,9 pour une normale (712 groupes, au plus 8 traces).
-- Tout accès au test passe par une porte unique qui journalise chaque appel. Le journal final compte 1 ouverture complète pour le devoir, 1 réouverture motivée pour sauvegarder les prédictions par trace (étape 3b), 1 ouverture de la moitié d'exploration et 1 ouverture du test scellé.
+- Tout accès au test passe par une porte unique qui journalise chaque appel. Le journal compte 12 lignes : l'ouverture du test du devoir (une ligne par n = 3, 5, 7), sa réouverture motivée pour sauvegarder les prédictions par trace (étape 3b, trois lignes), l'ouverture de la moitié d'exploration, trois refus d'accès au test scellé sans lecture, puis son ouverture unique et la ligne qui consigne le SHA-256 de sa sauvegarde.
 - Les hypothèses, seuils et modèles ont été gelés par SHA-256 avant l'ouverture du test scellé (tag `prereg-v1`).
 
 ## 2. Volet devoir : n-grammes et classifieurs (étapes 0 à 3)
@@ -35,7 +35,7 @@ Les fréquences de 3, 5 et 7-grammes ont été recomptées et comparées au scri
 
 Les features du top 30 % donnent 3955, 19408 et 36463 colonnes pour n = 3, 5 et 7. À n = 7, la coupure tombe sur la fréquence 1 : la sélection y dépend surtout de l'ordre lexicographique des appels.
 
-Sur le test du devoir (4372 normales, 241 attaques), aucun des 15 classifieurs ne bat la référence « toujours Normal » en accuracy (94,78 %). Les FPR vont de 8,7 % à 39,6 %. Sur le train, le FPR de validation croisée était nettement plus bas, et cet écart est le point de départ du volet recherche. Le groupement des normales par similarité ne l'explique pas.
+Sur le test du devoir (4372 normales, 241 attaques), aucun des 15 classifieurs ne bat la référence « toujours Normal » en accuracy (94,78 %). Les FPR vont de 8,7 % à 39,6 %. Sur le train, le FPR de validation croisée était nettement plus bas, et cet écart est le point de départ du volet recherche. Le groupement des normales par similarité ne l'explique pas à lui seul.
 
 ## 3. Modèle
 
@@ -69,7 +69,7 @@ $$
 
 Si δ_ho ≤ κ, le modèle **s'abstient** : c'est un résultat, pas une erreur.
 
-**Fréquence de satisfaction.** S_y(p) est la fraction des traces de classe y telles que y f(x) ≥ 1, calculée seulement quand le modèle ne s'abstient pas, et toujours rapportée avec le taux d'abstention.
+**Fréquence de satisfaction.** S_y(p) est la fraction des traces de classe y telles que y f(x) ≥ 1 − ξ_y, avec ξ_y = 0 pour `class_cal` (donc y f(x) ≥ 1) et le ξ_y appris pour `class` et `hybrid`. Elle est calculée seulement quand le modèle ne s'abstient pas, et toujours rapportée avec le taux d'abstention.
 
 ## 4. Simulations (étapes 4 à 6d)
 
@@ -78,15 +78,15 @@ Les simulateurs (gaussien, Poisson, binomiale négative, Dirichlet-multinomiale,
 | Constat | Chiffres |
 | --- | --- |
 | Le seuil δ* > κ prédit la dégénérescence | 0 % de dégénérés sur 9711 répétitions à ratio δ*/κ ≥ 1,1 ; 100 % sur 2400 à ratio < 0,9 |
-| La règle gaussienne tient en séparation suffisante, même sur lois non gaussiennes | 72 cellules sur 72 (cas gaussien), écart à p d'au plus −0,018 sur toutes les lois à N = 833 |
+| La règle gaussienne tient en séparation suffisante, même sur lois non gaussiennes | 72 cellules sur 72 (cas gaussien) ; à N = 833, S reste au plus 0,018 sous p, toutes lois confondues |
 | Cantelli est très conservateur | S moyen de 0,989 pour p de 0,80 à 0,95 |
 | La garantie s'érode avec d/N | S − p ≈ −0,07 × d/N empiriquement (δ* = 3,5, p = 0,90) ; δ̂ surestime δ* de +46 % à d/N = 1 |
-| La calibration sur échantillon indépendant corrige l'érosion | `class_cal` : S − p entre −0,018 et 0 hors abstention, au prix d'une abstention jusqu'à 48 % à δ* = 2 et d/N = 1 |
+| La calibration sur échantillon indépendant corrige l'érosion | `class_cal` : S − p entre −0,018 et +0,001 hors abstention, au prix d'une abstention jusqu'à 48 % à δ* = 2 et d/N = 1 |
 | Un décalage de moyenne casse la garantie | Perte de S jusqu'à 0,49 pour un décalage de 20 % (gaussien, d = 20) ; un κ plus grand sert de tampon |
 
 ## 5. Données réelles, entraînement seulement (parties A à E)
 
-**Représentation.** Les configurations n-grammes s'abstiennent sur les 5 plis à p = 0,90 : δ_V vaut de 0,49 à 0,88, sous κ = 1,28. Seul l'**unigramme** (comptes des 150 appels, transformation log1p) est faisable, avec δ_V = 1,31. La matrice de covariance n'est jamais de rang plein, même à d/N = 0,12.
+**Représentation.** Les configurations n-grammes s'abstiennent sur les 5 plis à p = 0,90 : δ_V vaut de 0,49 à 0,88, sous κ = 1,28. Seul l'**unigramme** (comptes des 150 appels, transformation log1p) est faisable, avec δ_V = 1,31 en moyenne sur ses variantes. La matrice de covariance n'est jamais de rang plein, même à d/N = 0,12.
 
 **Comptes.** La binomiale négative est préférée à Poisson pour 98,3 % des appels (test du rapport de vraisemblance, correction de Holm), mais elle reste rejetée par le chi2 de Pearson pour 64,4 % d'entre eux. Les scores des modèles ne sont pas gaussiens : leur queue basse est plus lourde, ce qui est le côté défavorable à la garantie.
 
@@ -94,10 +94,10 @@ Les simulateurs (gaussien, Poisson, binomiale négative, Dirichlet-multinomiale,
 
 | Modèle | Abstention | S_Normal | Rappel à FPR 1 % | FPR au seuil |
 | --- | --- | --- | --- | --- |
-| class_cal, gaussian, p = 0,80 | 0 % | 0,825 | 0,550 | 0,7 % |
-| class_cal, gaussian, p = 0,90 | 20 % | 0,913 | 0,474 | 1,2 % |
+| class_cal, gaussien, p = 0,80 | 0 % | 0,825 | 0,550 | 0,7 % |
+| class_cal, gaussien, p = 0,90 | 20 % | 0,913 | 0,474 | 1,2 % |
 | class_cal, Cantelli, tout p | 100 % | | | |
-| class, gaussian, p = 0,90 | 0 % | 0,891 | 0,471 | 0,7 % |
+| class, gaussien, p = 0,90 | 0 % | 0,891 | 0,471 | 0,7 % |
 | SVM linéaire | 0 % | 0,745 | 0,525 | 0,8 % |
 | Forêt aléatoire | 0 % | | 0,828 | 1,3 % |
 | STIDE | 0 % | | 0,210 | 0,7 % |
@@ -106,7 +106,7 @@ En leave-one-family-out, le rappel de `class_cal` tombe entre 0,165 et 0,426 sel
 
 ## 6. Moitié d'exploration (D11)
 
-Une seule ouverture, sur 1000 normales de validation, sans attaque ni trace scellée. La projection du modèle gelé se décale de +0,86 écart-type dans le sens des fausses alarmes, et S_Normal passe de 0,908 (hors échantillon, train) à 0,826. Cette mesure est descriptive : elle ne teste aucune cause.
+Une seule ouverture, sur 1000 normales de validation, sans attaque ni trace scellée. La projection du modèle gelé se décale de +0,86 écart-type dans le sens des fausses alarmes, et S_Normal passe de 0,908 (hors échantillon, train, configuration gelée dans tous les plis) à 0,826. La référence de H3, 0,913, vient de la validation croisée imbriquée ; l'écart entre les deux ne change aucun verdict. Cette mesure est descriptive : elle ne teste aucune cause.
 
 Le tampon κ′ = κ + 0,86 = 2,14 rend le modèle infaisable (δ_ho = 1,55 < κ′) : il s'abstient.
 
@@ -134,15 +134,15 @@ H1 et H3 ont été formulées après la mesure sur la moitié d'exploration : le
 | hybrid gaussien p = 0,90 | 0,926 [0,916 ; 0,934] | 0,967 [0,906 ; 1,000] |
 
 - Pour `class_cal` à p = 0,90, S par famille va de 0,657 (Adduser) à 0,950 (Meterpreter), sur 20 à 59 traces : c'est descriptif.
-- S_Normal vaut 0,921 pour les traces contenant un appel rare du train (2265 traces), mais 0,658 pour les autres (1107 traces). Cet écart n'est pas expliqué.
-- Au seuil gelé, les FPR vont de 3,0 % à 9,6 % pour les modèles non touchés par le défaut, au-dessus de la cible de 1 %. Rappels correspondants : forêt aléatoire 0,880, SVM 0,714, STIDE 0,237.
+- S_Normal vaut 0,921 pour les traces contenant un appel rare du train (2265 traces), mais 0,658 pour les autres (1107 traces). La section 9 localise cet écart, sans en établir la cause.
+- Les deux seuls modèles épargnés par le défaut de seuil sont la forêt aléatoire et STIDE. Leur FPR au seuil gelé dépasse la cible de 1 % : 7,9 % et 4,6 %, pour des rappels de 0,880 et 0,237. C'est un autre signe du décalage.
 - La borne de Hoeffding vaut ε = 0,023. Les bornes de Rademacher dépassent 1 pour la plupart des modèles (6,7 pour `class_cal` à p = 0,90) et sont donc vides.
 
-**Défaut découvert après l'ouverture.** Le seuil à FPR 1 % était lu sur les scores des modèles de la validation croisée interne, puis appliqué au modèle final réajusté sur tout le train. Or `class_cal` divise w par une marge calibrée qui change d'un ajustement à l'autre. Résultat : un seuil gelé de 36,6, alors que les scores des normales du train ne dépassent pas 8,7, et un rappel et un FPR nuls. Ce défaut invalide H4 et les rappels à FPR 1 % des modèles de chance, mais pas les S. Conformément au pré-enregistrement, le test n'a pas été relu. Le code est corrigé pour la suite, et la validation croisée du train a été relancée (section 5).
+**Défaut découvert après l'ouverture.** Le seuil à FPR 1 % était lu sur les scores des modèles de la validation croisée interne, puis appliqué au modèle final réajusté sur tout le train. Or l'échelle d'un modèle linéaire change d'un ajustement à l'autre, et fortement pour `class_cal`, qui divise w par une marge calibrée. Résultat : un seuil gelé de 36,6 pour `class_cal` à p = 0,90, alors que les scores des normales du train ne dépassent pas 8,7, et un rappel et un FPR nuls. Le défaut touche tous les modèles linéaires, SVM compris : sur le train, la correction fait passer le rappel du SVM de 0,701 à 0,525. Il invalide donc H4 des deux côtés et les rappels à FPR 1 % des modèles linéaires, mais pas les S. Seuls la forêt aléatoire, dont les probabilités ont une échelle fixe, et STIDE sont épargnés. Conformément au pré-enregistrement, le test n'a pas été relu. Le code est corrigé pour la suite, et la validation croisée du train a été relancée (section 5).
 
 ## 8. Conclusions
 
-1. **La garantie probabiliste de marge ne se transporte pas** de l'entraînement au test scellé sur ADFA-LD. Le décalage de distribution entre les normales de l'entraînement et celles de la validation suffit à l'expliquer, mais sa cause n'est pas établie.
+1. **La garantie probabiliste de marge ne se transporte pas** de l'entraînement au test scellé sur ADFA-LD. L'échec s'accompagne d'un décalage mesurable entre les normales de l'entraînement et celles de la validation, répliqué sur la moitié scellée ; la cause de ce décalage n'est pas établie.
 2. **Aucune règle de chance n'est utilisable avec une marge de sécurité.** La règle de Cantelli, qui protège contre l'écart à la normalité, est infaisable ici. Le tampon dimensionné sur le décalage mesuré l'est aussi.
 3. **La faisabilité se prédit avant tout apprentissage** par δ* > κ. C'est le résultat méthodologique le plus robuste du travail, validé en simulation et cohérent avec toutes les abstentions observées sur données réelles.
 4. **Pour la détection seule, une forêt aléatoire domine** le modèle de chance comme le SVM linéaire.
@@ -187,7 +187,7 @@ Toute amélioration doit être développée sur le train et validée sur des **d
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/pytest -q            # 311 tests
+.venv/bin/pytest -q            # 313 tests
 make smoke                     # pipeline complet sur la mini-arborescence synthétique
 make reproduce                 # train et simulations ; le test scellé n'est jamais rouvert
 ```
