@@ -61,3 +61,7 @@ Le test scellé n'a pas été ouvert. Le seul nouvel accès est celui de la moit
 1. Relire `docs/prereg.md` et `docs/DECISIONS_A_VALIDER.md`.
 2. Créer `docs/USER_APPROVAL.txt`.
 3. Lancer `scripts/11_freeze.py`, puis `scripts/13_final_eval.py --final`.
+
+## Après le mode autonome : étape 13 (2026-11-28)
+
+Test scellé ouvert une fois par l'utilisateur. H1 non démontrée (S_Normal 0,834 < 0,87), H3 rejetée (le décalage se réplique), H2 et H5 en abandon, H4 non interprétable à cause d'un défaut d'échelle du seuil gelé. Détails dans `docs/LOG.md` et `docs/results_final.md`.

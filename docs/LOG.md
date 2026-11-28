@@ -1033,3 +1033,14 @@ Tout est exploratoire. Résultats dans `outputs/extensions/`, chaque ligne porte
 
 - Index dans `docs/RESULTATS_INDEX.md`, tables et figures dans `outputs/report/`, `traceability.json` sans chemin absolu. Les lignes de l'étape 13 sont marquées absentes : le test reste scellé.
 - `scripts/run_all.py` et `Makefile` enchaînent le pipeline ; `--final` exige le verrou. L'étape 3 et la partie F ne sont pas relancées par `reproduce`, car elles ont déjà consulté le test.
+
+## Étape 13 — Expérience décisive sur le test scellé (2026-11-28)
+
+- Procédure : gel (`prereg-v1`, commit `8e331f9`), puis une seule ouverture `final` (3372 normales scellées, 241 attaques, 18 dossiers). Journal à 12 lignes : 1 ouverture, 1 ligne de cache, 3 refus antérieurs sans lecture. Résultats commités dans `a8f6bb6`.
+- H1 (défavorable) : S_Normal de class_cal gaussian p = 0,90 = 0,834, borne inférieure unilatérale 0,823, sous p - delta = 0,87. H0 non rejetée : la garantie n'est pas démontrée sur le test scellé.
+- H3 (défavorable pour la garantie, confirme le décalage) : S_Normal scellé 0,834 contre 0,913 hors échantillon sur le train. H0 rejetée après Holm : le décalage observé en exploration se réplique.
+- H2 et H5 : critère d'abandon (modèles en abstention), comme annoncé avant le gel.
+- H4 : NON INTERPRÉTABLE, voir le défaut ci-dessous. Différence brute -0,714 [-0,770 ; -0,659], qui ne mesure pas la détection.
+- Descriptif : les FPR au seuil gelé vont de 3,0 % à 9,6 % pour tous les modèles non touchés par le défaut, au-dessus de la cible de 1 %, autre signe du décalage. S_Normal de class_cal p = 0,90 : 0,921 pour les traces contenant un appel rare du train (2265), 0,658 pour les autres (1107), non expliqué.
+- Défaut découvert après l'ouverture : le seuil à FPR 1 % est lu sur les scores des modèles de la CV interne, puis appliqué au modèle final réajusté sur tout le train. Pour class_cal, dont w est divisé par une marge calibrée qui varie d'un ajustement à l'autre, les échelles diffèrent : seuil gelé 36,6 contre un score maximal de 8,7 sur les normales du train. Rappel et FPR valent donc 0. Diagnostic fait sur le train et les modèles gelés, sans relire le test. Les S (H1, H2, H3, H5) ne sont pas touchées, car mesurées à l'échelle propre de chaque modèle.
+- `class|p=0,80|cantelli` est « OK » mais a w presque nul (au-dessus du seuil d'abstention de 1e-6) : rappel 0, S sans signification.
