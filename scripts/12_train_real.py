@@ -81,6 +81,8 @@ def main():
     parser.add_argument("--processes", type=int, default=1)
     parser.add_argument("--outputs", type=Path, default=ROOT / "outputs")
     parser.add_argument("--max-tasks", type=int, default=None)
+    parser.add_argument("--results-dir", type=Path, default=None, help="dossier des résultats, par défaut outputs/results")
+    parser.add_argument("--no-freeze", action="store_true", help="n'écrit aucun modèle gelé")
     args = parser.parse_args()
 
     start = time.perf_counter()
@@ -89,7 +91,7 @@ def main():
     seed = config["seed"]
     name = "shortlist_smoke.json" if args.smoke else "shortlist.json"
     choice = json.loads((args.outputs / "representation_cv" / name).read_text(encoding="utf-8"))
-    results = args.outputs / "results"
+    results = args.results_dir or args.outputs / "results"
     models_dir = args.outputs / "models"
     results.mkdir(parents=True, exist_ok=True)
     models_dir.mkdir(parents=True, exist_ok=True)
@@ -133,6 +135,11 @@ def main():
         lofo_rows.append(row)
     pd.DataFrame(lofo_rows).to_csv(results / f"lofo{suffix}.csv", index=False, lineterminator="\n")
 
+    if args.no_freeze:
+        write_run_info(results / "run_info.json", seed, time.perf_counter() - start, ("clarabel", "cvxpy", "numpy", "pandas", "pyyaml", "scikit-learn", "scipy"))
+        print(summary.round(3).to_string(index=False))
+        print(pd.DataFrame(lofo_rows).round(3).to_string(index=False))
+        return
     manifest = [
         freeze_model(key, X, y, groups, totals, meta, choice, seed, models_dir, config_path=str(config_path), folder=str(args.outputs))
         for key in keys

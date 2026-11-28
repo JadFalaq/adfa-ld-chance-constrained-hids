@@ -88,3 +88,34 @@ def test_smoke_full_chain_with_lofo_excluding_family(tmp_path):
     manifest = json.loads((outputs / "models" / "MANIFEST_smoke.json").read_text())
     assert {row["statut"] for row in manifest} <= {"OK", "ABSTENTION"}
     assert load_frozen(outputs / "models", manifest[0])["key"][0] == "class_cal"
+
+
+def test_threshold_transfers_across_model_scales():
+    from hids.models import ChanceConstrainedClassifier as Model
+    from hids.pipeline import Preprocessor
+    from hids.training import score_unit
+
+    rng = np.random.default_rng(0)
+    X = np.vstack([rng.normal(0, 1, size=(400, 3)), rng.normal(2, 1, size=(400, 3))])
+    y = np.array([-1] * 400 + [1] * 400)
+    held = np.vstack([rng.normal(0, 1, size=(4000, 3))])
+    pre = Preprocessor(np.arange(3), "raw", None)
+    totals = np.ones(len(X))
+
+    def scaled(factor):
+        model = Model("svc", C=1.0).fit(X, y)
+        model.w_, model.b_ = model.w_ * factor, model.b_ * factor
+        return model
+
+    small, large = scaled(1.0), scaled(37.0)
+    center, spread = score_unit(pre, small, X, totals, y)
+    unit_threshold = threshold_at_fpr((small.decision_function(held) - center) / spread)
+    center_large, spread_large = score_unit(pre, large, X, totals, y)
+    threshold_large = center_large + unit_threshold * spread_large
+    # Le seuil transféré garde le même FPR, quelle que soit l'échelle du modèle final. Le seuil tombe sur une valeur
+    # observée : l'arrondi flottant après le facteur 37 peut faire passer cet unique point de l'autre côté, d'où un
+    # écart toléré d'au plus un échantillon sur len(held).
+    fpr_small = np.mean(small.decision_function(held) > center + unit_threshold * spread)
+    fpr_large = np.mean(large.decision_function(held) > threshold_large)
+    assert abs(fpr_large - fpr_small) <= 1 / len(held)
+    assert fpr_large <= 0.01

@@ -99,6 +99,23 @@ def threshold_at_fpr(normal_scores, target=TARGET_FPR):
     return float(np.quantile(np.asarray(normal_scores), 1 - target, method="higher"))
 
 
+def score_unit(preprocessor, model, X_train, totals_train, y_train):
+    """Unité d'échelle d'un modèle : médiane et MAD (× 1,4826) de ses scores sur ses normales d'entraînement.
+
+    Un seuil lu sur d'autres modèles n'est transférable qu'exprimé dans cette unité : class_cal divise w par une marge
+    calibrée qui varie d'un ajustement à l'autre. RandomForest renvoie des probabilités, déjà comparables, et ses scores
+    d'entraînement sont surajustés : son unité reste (0, 1).
+    """
+    if isinstance(model, RandomForestClassifier):
+        return 0.0, 1.0
+    values = score(preprocessor, model, X_train[y_train == -1], totals_train[y_train == -1])
+    center = float(np.median(values))
+    spread = 1.4826 * float(np.median(np.abs(values - center)))
+    if spread <= 0:
+        spread = float(values.std())
+    return center, spread if spread > 0 else 1.0
+
+
 def recall_at_threshold(attack_scores, threshold):
     return float(np.mean(np.asarray(attack_scores) > threshold))
 
@@ -119,12 +136,14 @@ def nested_splits(meta, groups, seed):
 
 
 def _inner_evaluation(key, config, X, y, groups, totals, inner, choice, seed):
+    """Rappel interne et seuil, exprimé dans l'unité de chaque modèle interne (voir score_unit)."""
     normal, attack = [], []
     for fit_rows, held in inner:
         preprocessor, model = fit_candidate(key, config, X[fit_rows], y[fit_rows], groups[fit_rows], totals[fit_rows], choice, seed)
         if is_abstaining(model):
             continue
-        values = score(preprocessor, model, X[held], totals[held])
+        center, spread = score_unit(preprocessor, model, X[fit_rows], totals[fit_rows], y[fit_rows])
+        values = (score(preprocessor, model, X[held], totals[held]) - center) / spread
         normal.append(values[y[held] == -1])
         attack.append(values[y[held] == 1])
     if not normal:
@@ -185,10 +204,14 @@ def run_outer_task(task):
         values, threshold = run_stide_outer(_traces(task["folder"], task["config_path"]), y, train, val, inner)
         result.update(config={}, threshold=threshold, abstention=False, scores=values.tolist(), satisfied=None, inner_recall=None)
     else:
-        config, threshold, recall, _ = select_config(key, X, y, groups, totals, inner, choice, fit_seed)
-        result.update(config=config, inner_recall=recall)
+        config, unit_threshold, recall, _ = select_config(key, X, y, groups, totals, inner, choice, fit_seed)
+        result.update(config=config, inner_recall=recall, seuil_unite=unit_threshold)
         preprocessor, model = fit_candidate(key, config or grid_for(key[0])[0], X[train], y[train], groups[train], totals[train], choice, fit_seed)
         abstaining = is_abstaining(model)
+        threshold = None
+        if not abstaining and unit_threshold is not None:
+            center, spread = score_unit(preprocessor, model, X[train], totals[train], y[train])
+            threshold = center + unit_threshold * spread
         result.update(abstention=abstaining, threshold=threshold)
         if abstaining:
             result.update(scores=None, satisfied=None)
@@ -240,9 +263,13 @@ def freeze_model(key, X, y, groups, totals, meta, choice, seed, out, config_path
         payload = {"key": key, "database": stide_database([traces[i] for i in range(len(y)) if y[i] == -1]), "threshold": threshold_at_fpr(held), "config": {}}
         status = "OK"
     else:
-        config, threshold, _, _ = select_config(key, X, y, groups, totals, inner, choice, fit_seed)
+        config, unit_threshold, _, _ = select_config(key, X, y, groups, totals, inner, choice, fit_seed)
         preprocessor, model = fit_candidate(key, config or grid_for(key[0])[0], X, y, groups, totals, choice, fit_seed)
         status = "ABSTENTION" if is_abstaining(model) else "OK"
+        threshold = None
+        if status == "OK" and unit_threshold is not None:
+            center, spread = score_unit(preprocessor, model, X, totals, y)
+            threshold = center + unit_threshold * spread
         payload = {"key": key, "preprocessor": preprocessor, "model": model, "threshold": threshold, "config": config}
     path = Path(out) / f"{label}.pkl"
     path.write_bytes(pickle.dumps(payload, protocol=4))
