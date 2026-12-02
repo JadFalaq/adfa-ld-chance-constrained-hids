@@ -5,7 +5,7 @@ Le test scellé n'a pas été ouvert. Le seul nouvel accès est celui de la moit
 ## Ce qu'il faut retenir
 
 1. **La garantie de chance n'est atteignable sur ces données que dans une représentation et à des p modérés.** Les n-grammes s'abstiennent partout à p = 0,90 ; Cantelli s'abstient partout en class_cal. Seul l'unigramme log1p est faisable, avec class_cal gaussian à p = 0,80 et 0,90.
-2. **Le modèle principal est moins bon que les baselines pour détecter** : rappel à FPR 1 % de 0,490 pour class_cal (p = 0,90), contre 0,701 pour svc et 0,828 pour RandomForest, en CV du train.
+2. **Le modèle principal est moins bon que les baselines pour détecter** (chiffres d'avant la correction du seuil, gonflés pour svc ; voir `RAPPORT_FINAL.md`, section 5) : rappel à FPR 1 % de 0,490 pour class_cal (p = 0,90), contre 0,701 pour svc et 0,828 pour RandomForest, en CV du train.
 3. **Le décalage entre train et validation est réel.** Sur la moitié d'exploration, S_Normal tombe de 0,908 à 0,826, sous p - delta = 0,87. Le tampon qui devait le compenser s'abstient. Sa cause reste non établie.
 
 ## Par partie
