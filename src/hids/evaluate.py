@@ -99,3 +99,50 @@ def measure_shift(reference, shifted):
     spread = reference.std(ddof=1)
     return {"decalage_sigma": float((shifted.mean() - reference.mean()) / spread),
             "rapport_ecarts_types": float(shifted.std(ddof=1) / spread)}
+
+
+def average_precision(positive, scores):
+    """Average precision (PR-AUC), même définition que sklearn.metrics.average_precision_score, vectorisée.
+
+    Somme des (R_k - R_{k-1}) P_k sur les seuils distincts, par ordre de score décroissant.
+    """
+    positive = np.asarray(positive, dtype=bool)
+    scores = np.asarray(scores, dtype=float)
+    order = np.argsort(-scores, kind="mergesort")
+    scores, positive = scores[order], positive[order]
+    last = np.r_[np.flatnonzero(np.diff(scores)), len(scores) - 1]
+    true_pos = np.cumsum(positive)[last]
+    false_pos = (last + 1) - true_pos
+    precision = true_pos / (true_pos + false_pos)
+    recall = true_pos / positive.sum()
+    return float(np.sum(np.diff(np.r_[0.0, recall]) * precision))
+
+
+def fold_average_precision(folds, rng, n_boot=0):
+    """PR-AUC (average precision) moyenne sur les plis, et IC bootstrap percentile à 95 %.
+
+    `folds` : liste de (scores, est_attaque, groupes) par pli. L'AP est calculée DANS chaque pli, car l'échelle des
+    scores change d'un pli à l'autre ; le bootstrap rééchantillonne les groupes avec remise, séparément par pli et par
+    classe, puis moyenne les AP des plis.
+    """
+    point = float(np.mean([average_precision(positive, scores) for scores, positive, _ in folds]))
+    if n_boot == 0:
+        return point, (float("nan"), float("nan"))
+    # Index des traces de chaque groupe, calculé une fois par pli et par classe.
+    prepared = []
+    for scores, positive, groups in folds:
+        strata = []
+        for label in (True, False):
+            members = np.flatnonzero(positive == label)
+            unique, inverse = np.unique(groups[members], return_inverse=True)
+            strata.append([members[inverse == k] for k in range(len(unique))])
+        prepared.append((scores, positive, strata))
+    draws = np.empty(n_boot)
+    for b in range(n_boot):
+        values = []
+        for scores, positive, strata in prepared:
+            index = np.concatenate([np.concatenate([lists[k] for k in rng.integers(len(lists), size=len(lists))]) for lists in strata])
+            values.append(average_precision(positive[index], scores[index]))
+        draws[b] = np.mean(values)
+    low, high = np.percentile(draws, [2.5, 97.5])
+    return point, (float(low), float(high))
