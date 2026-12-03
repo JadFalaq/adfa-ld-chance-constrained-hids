@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -30,7 +31,7 @@ from hids.counts_tests import holm  # noqa: E402
 from hids.evaluate import clopper_pearson, cluster_bootstrap_rate, hoeffding_eps, rademacher_gap  # noqa: E402
 from hids.montecarlo import key_rng  # noqa: E402
 from hids.ngrams import read_tokens  # noqa: E402
-from hids.report import markdown_table  # noqa: E402
+from hids.report import markdown_table, write_run_info  # noqa: E402
 from hids.training import load_frozen  # noqa: E402
 
 CACHE_DIR = "final_cache"
@@ -330,7 +331,10 @@ def main():
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     counts = np.asarray(load_npz(args.outputs / "representation_cv" / "unigram.npz").sum(axis=0)).ravel()
     oof = pd.read_csv(args.outputs / "results" / "oof_summary.csv")
+    start = time.perf_counter()
     hypotheses, _ = evaluate(args.outputs, config_path.parent / config["data_root"], args.report or ROOT / "docs" / "results_final.md", config["seed"], counts, oof, from_cache=args.from_cache)
+    write_run_info(args.outputs / "final" / "run_info.json", config["seed"], time.perf_counter() - start,
+                   ("clarabel", "cvxpy", "numpy", "pandas", "pyyaml", "scikit-learn", "scipy"))
     print(hypotheses[["H", "decision"]].to_string(index=False))
 
 

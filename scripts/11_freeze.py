@@ -4,11 +4,15 @@ import hashlib
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+import yaml  # noqa: E402
+
+from hids.report import write_run_info  # noqa: E402
 from hids.seal import sha256_file  # noqa: E402
 
 FILES = (
@@ -49,8 +53,16 @@ def freeze(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--config", type=Path, default=None, help="pour la graine de run_info.json ; par défaut <root>/config.yaml")
     args = parser.parse_args()
-    print(f"Verrou écrit : {freeze(args.root).name}")
+    start = time.perf_counter()
+    path = freeze(args.root)
+    # Écrit après le verrou, dans outputs/ (ignoré par git) : le verrou et l'arbre git ne changent pas.
+    config = yaml.safe_load((args.config or args.root / "config.yaml").read_text(encoding="utf-8"))
+    out = args.root / "outputs" / "freeze"
+    out.mkdir(parents=True, exist_ok=True)
+    write_run_info(out / "run_info.json", config["seed"], time.perf_counter() - start, ("pyyaml",))
+    print(f"Verrou écrit : {path.name}")
 
 
 if __name__ == "__main__":

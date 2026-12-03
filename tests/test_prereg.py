@@ -173,3 +173,23 @@ def test_every_refusal_precedes_any_trace_read(mini, monkeypatch, case):
     with pytest.raises((PermissionError, ValueError, SystemExit)):
         module.evaluate(outputs, data, root / "docs" / "results_final.md", 0, counts, oof)
     assert not (outputs / "final_cache").exists()
+
+
+def test_posthoc_run_info_reconstruction():
+    import importlib.util
+
+    if not (ROOT / "docs" / "prereg.lock.json").exists():
+        pytest.skip("verrou absent")
+    spec = importlib.util.spec_from_file_location("posthoc", ROOT / "scripts" / "18_posthoc_run_info.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    freeze, final = module.reconstruct(ROOT / "outputs", ROOT / "config.yaml")
+    assert final["ouvertures_final"] == 1 and final["date_ouverture_journal"] is not None
+    assert "a posteriori" in freeze["statut"] and freeze["duration_s"] is None
+    assert freeze["git_hash_commit_du_verrou"] == final["git_hash_au_lancement"]
+
+
+def test_run_info_written_by_dry_run_final_path(tmp_path):
+    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "13_final_eval.py"), "--dry-run", "--dry-run-dir", str(tmp_path / "d"),
+                             "--report", str(tmp_path / "r.md")], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr[-800:]

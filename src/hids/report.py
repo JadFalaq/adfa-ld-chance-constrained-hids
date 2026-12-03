@@ -4,6 +4,7 @@ import platform
 import subprocess
 from importlib.metadata import version
 import hashlib
+from datetime import datetime, timezone
 import shutil
 from pathlib import Path
 
@@ -30,6 +31,7 @@ def write_run_info(path, seed, duration_s, packages=()):
         "versions": {name: version(name) for name in packages},
         "seed": seed,
         "duration_s": round(duration_s, 3),
+        "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     Path(path).write_text(json.dumps(run_info, indent=2), encoding="utf-8")
 
