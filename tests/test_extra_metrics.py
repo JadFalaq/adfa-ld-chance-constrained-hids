@@ -57,3 +57,8 @@ def test_clopper_pearson_upper_above_estimate_and_monotone():
     assert 0.05 < clopper_pearson_upper(5, 100) < 0.12
     assert clopper_pearson_upper(5, 100) > clopper_pearson_upper(4, 100)
     assert clopper_pearson_upper(10, 10) == 1.0
+
+
+def test_figures_script_reads_no_sealed_data():
+    source = (ROOT / "scripts" / "19_figures.py").read_text(encoding="utf-8")
+    assert "load_test" not in source and "final_cache" not in source

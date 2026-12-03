@@ -1,0 +1,15 @@
+# Figures de la présentation
+
+Générées par `scripts/19_figures.py` (PNG 300 dpi) à partir de résultats déjà produits. Le test scellé et son cache ne sont pas relus.
+Couleurs fixes : class_cal bleu, class vert, SVM orange, forêt aléatoire jaune, STIDE rose, Cantelli rouge brique.
+
+| Figure | Légende | Sources des chiffres |
+| --- | --- | --- |
+| `H1_S_normal_scelle.png` | H1 infirmée : S_Normal de class_cal (p = 0,90) vaut 0,834 [0,821 ; 0,847], sous le seuil pré-enregistré de 0,87. Deux autres modèles de chance, non visés par H1, sont montrés pour contexte (descriptif). | outputs/final/par_modele.csv (colonnes S_normal, S_normal_ic_trace) ; docs/results_final.md:9 |
+| `H2_cantelli_infaisable.png` | H2 non évaluable : pour la règle de Cantelli, la séparation calibrée δ_ho reste sous κ à tous les p, le modèle s'abstient. La règle gaussienne n'est faisable qu'à p = 0,80 et 0,90. | outputs/models/*.pkl (attributs delta_ho_ et kappa, SHA-256 vérifiés) ; outputs/models/MANIFEST.json (statut) |
+| `H3_decalage.png` | H3 confirmée : S_Normal passe de 0,913 (train, hors pli) à 0,826 (exploration, descriptif) puis 0,834 (test scellé), sous le seuil de 0,883. | outputs/results/oof_summary.csv (ligne class_cal|p=0.9|gaussian) ; outputs/exploration/verdict.json ; outputs/final/par_modele.csv |
+| `H4_defaut_seuil.png` | Défaut de seuil découvert après l'ouverture : le seuil gelé (36,6) dépasse tous les scores du modèle final sur le train (normales ≤ 8,7). Rappel et FPR sont nuls au seuil, et H4 n'est pas interprétable. Diagnostic sur le train seulement. | outputs/models/class_cal_p0.9_gaussian.pkl (seuil, SHA-256 vérifié) ; outputs/representation_cv/unigram.npz ; outputs/datasets/train_meta.csv |
+| `H5_tampon_infaisable.png` | La variante tampon exige δ_ho > κ′ = 2,14 ; δ_ho vaut 1,55 sur le train, le modèle s'abstient et H5 n'est pas évaluable. | outputs/exploration/verdict.json (delta_ho_tampon, kappa_prime, decalage_sigma) ; outputs/models/class_cal_p0.9_gaussian.pkl (delta_ho_) |
+| `taux_TPR_FPR.png` | TPR et FPR avec IC à 95 %. À gauche, la CV du train avec le seuil corrigé : le FPR est proche de la cible de 1 % (ligne pointillée). À droite, le test scellé, pour les seuls modèles non touchés par le défaut de seuil : le FPR dépasse la cible (7,9 % et 4,6 %), signe du décalage. | outputs/results_v2/oof_summary.csv (rappel_fpr1, fpr_au_seuil_train et IC) ; outputs/final/par_modele.csv (rf, stide : rappel_ic, fpr_ic) |
+| `comparaison_baseline_SVM.png` | Comparaison au SVM linéaire standard et aux autres baselines, sur le train (CV imbriquée hors pli, seuil corrigé). class_cal fait à peu près jeu égal avec le SVM ; la forêt aléatoire domine. | outputs/results_v2/oof_summary.csv ; outputs/extra_metrics/pr_auc_par_famille.csv (famille = toutes) |
+| `couverture_contrainte_de_chance.png` | En simulation (cellules faisables, δ*/κ ≥ 1,1, N = 833), la règle gaussienne suit la diagonale et Cantelli est très conservateur. Sur ADFA-LD, S tient sur le train hors pli mais tombe sous p sur le test scellé. | outputs/montecarlo/table.csv (grille v2) ; outputs/final/par_modele.csv ; outputs/results/oof_summary.csv |
