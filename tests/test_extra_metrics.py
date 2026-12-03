@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from sklearn.metrics import average_precision_score
 
-from hids.evaluate import average_precision, fold_average_precision
+from hids.evaluate import average_precision, clopper_pearson_upper, fold_average_precision
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,3 +44,16 @@ def test_average_precision_matches_sklearn_with_ties():
         positive = rng.random(300) < 0.2
         scores = np.round(rng.normal(size=300) + positive, 1)
         assert average_precision(positive, scores) == pytest.approx(average_precision_score(positive, scores), abs=1e-12)
+
+
+def test_clopper_pearson_upper_zero_failures_matches_guide():
+    # Guide étudiant : 0 fausse alarme sur n cas, borne 1 - delta^(1/n) ; environ 299 cas pour 1 %.
+    assert clopper_pearson_upper(0, 299) == pytest.approx(1 - 0.05 ** (1 / 299))
+    assert clopper_pearson_upper(0, 299) < 0.01 < clopper_pearson_upper(0, 298)
+    assert clopper_pearson_upper(0, 2995) < 0.001
+
+
+def test_clopper_pearson_upper_above_estimate_and_monotone():
+    assert 0.05 < clopper_pearson_upper(5, 100) < 0.12
+    assert clopper_pearson_upper(5, 100) > clopper_pearson_upper(4, 100)
+    assert clopper_pearson_upper(10, 10) == 1.0

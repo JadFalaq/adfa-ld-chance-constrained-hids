@@ -146,3 +146,16 @@ def fold_average_precision(folds, rng, n_boot=0):
         draws[b] = np.mean(values)
     low, high = np.percentile(draws, [2.5, 97.5])
     return point, (float(low), float(high))
+
+
+def clopper_pearson_upper(failures, trials, delta=0.05):
+    """Borne supérieure de Clopper-Pearson unilatérale de niveau 1 - delta. Pour 0 échec : 1 - delta^(1/n).
+
+    Hypothèse : essais binomiaux indépendants. Des traces dépendantes (même session, quasi-doublons) réduisent la
+    taille effective, et la borne est alors trop optimiste.
+    """
+    if trials == 0:
+        return float("nan")
+    if failures >= trials:
+        return 1.0
+    return float(beta.ppf(1 - delta, failures + 1, trials - failures))
