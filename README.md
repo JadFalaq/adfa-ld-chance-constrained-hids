@@ -1,6 +1,48 @@
 # HIDS probabiliste sur ADFA-LD
 
-SVM à contrainte de chance sur des comptes d'appels système, avec un volet devoir (étapes 0 à 3) et un volet recherche.
+SVM à contrainte de chance pour la détection d'intrusion hôte, sur les traces d'appels système d'ADFA-LD.
+Projet du cycle ingénieur en intelligence artificielle de l'ENSIAS, encadré par le Pr. Abdellatif El Afia.
+
+## Le projet en bref
+
+**Question.** Un SVM à contrainte de chance promet que la marge d'une nouvelle trace atteint 1 avec une probabilité au moins égale à un niveau visé `p`. Cette garantie, établie sur l'entraînement, tient-elle sur de nouvelles traces d'ADFA-LD ?
+
+**Hypothèse principale (H1),** écrite et verrouillée avant le test : pour le modèle principal à `p = 0,90`, la part des traces normales dont la marge atteint 1 vérifie `S_Normal ≥ 0,87`.
+
+**Démarche.**
+1. **Volet devoir** (étapes 0 à 3) : audit des données, comptes de n-grammes, classifieurs de référence, intervalles de confiance et analyses de sensibilité.
+2. **Modèles.** Contrainte de chance par classe réécrite en cône de second ordre (SOCP), avec deux règles : gaussienne `κ = Φ⁻¹(p)` et Cantelli `κ = √(p/(1−p))`. Le modèle principal, `class_cal`, apprend la direction sur une moitié de l'entraînement et calibre la marge sur l'autre. Il s'abstient si la séparation mesurée ne dépasse pas κ.
+3. **Théorie.** Le problème admet une solution non nulle si et seulement si l'indice de séparation vérifie `δ* > κ`. La preuve est dans le rapport, avec les équivalences gaussienne et de Cantelli et un contre-exemple.
+4. **Simulation.** Monte Carlo sur cinq lois de comptes : gaussienne, Poisson, binomiale négative, Dirichlet-multinomiale et ZINB.
+5. **Données réelles.** Représentation, tests sur les comptes, diagnostics des scores, distances entre lois.
+6. **Protocole confirmatoire.**
+   - Validation croisée imbriquée groupée, sans fuite entre plis.
+   - Pré-enregistrement des hypothèses H1 à H5, puis gel des modèles et verrouillage par SHA-256 (tag `prereg-v1`).
+   - Ouverture unique d'un test scellé de 3372 traces normales et 241 attaques (tag `final-v1`).
+
+**Résultats** (détail dans le rapport) :
+
+| | Résultat |
+| --- | --- |
+| H1 | **Non démontrée.** `S_Normal = 0,834`, IC à 95 % [0,821 ; 0,847], sous le seuil de 0,87. |
+| H3 | Le décalage de distribution vu sur la moitié d'exploration **se réplique** sur le test scellé (0,913 → 0,826 → 0,834). Il se concentre dans les traces sans appel rare. |
+| H2, H5 | Non évaluables : la règle de Cantelli et la variante tampon s'abstiennent, comme le prédit `δ* > κ`. |
+| H4 | Non interprétable, à cause d'un défaut de seuil découvert après l'ouverture. Il est consigné, et le code est corrigé, sans rouvrir le test. |
+| Simulation | La condition `δ* > κ` prédit l'abstention sur 12 111 répétitions simulées. |
+| Détection seule | La forêt aléatoire domine : rappel à FPR 1 % de 0,828, contre 0,525 pour le SVM linéaire et 0,474 pour `class_cal`. |
+
+Ces résultats sont négatifs, et rapportés comme tels. Aucune supériorité sur l'état de l'art n'est revendiquée.
+
+## Organisation du dépôt
+
+| Chemin | Contenu |
+| --- | --- |
+| `src/hids/` | Bibliothèque : données et n-grammes (`data`, `ngrams`, `features`), modèles SOCP (`models`, `feasibility`), simulation (`simulate`, `montecarlo*`), évaluation (`evaluate`, `metrics_discrete`), baselines (forêt aléatoire, STIDE), porte d'accès au test (`seal`). |
+| `scripts/` | Une étape par script, numérotée de `00_audit_data.py` à `19_figures.py`. Chaque script accepte `--config` et écrit un `run_info.json`. |
+| `tests/` | 322 tests automatisés (pytest), avec une mini-arborescence synthétique. |
+| `config.yaml` | Graines et paramètres. |
+| `docs/` | Rapport, pré-enregistrement, journal, écarts au plan et figures (voir « Où sont les résultats »). |
+| `run.py`, `Makefile` | Points d'entrée (`make smoke`, `make reproduce`). |
 
 ## Reproduire
 
@@ -67,7 +109,11 @@ Tout accès au test passe par `hids.seal.load_test` et s'écrit dans `outputs/se
 
 ## Où sont les résultats
 
-- `docs/RAPPORT_FINAL.md` : **rapport final, à lire en premier**.
+- `docs/rapport/rapport.pdf` : **rapport scientifique en PDF, à lire en premier** (source LaTeX et bibliographie dans le même dossier).
+- `docs/RAPPORT_FINAL.md` : rapport final détaillé, en Markdown.
+- `docs/figures/` : figures de la présentation (300 dpi) et leur index.
+- `docs/CODE_FINAL.md` : bilan de la finalisation du code.
+- `docs/LS_PSVC_CONSTAT.md` : constat sur le mode `ls`, provisoire (facteur κ² absent).
 - `docs/results_final.md` : toutes les lignes de l'expérience décisive.
 - `docs/assignment_report.md` : volet devoir (classifieurs, IC, analyses de sensibilité).
 - `docs/RESULTATS_INDEX.md` : chaque résultat, avec son statut (confirmatoire, exploratoire ou descriptif).
