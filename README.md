@@ -110,6 +110,8 @@ Tout accès au test passe par `hids.seal.load_test` et s'écrit dans `outputs/se
 ## Où sont les résultats
 
 - `docs/rapport/rapport.pdf` : **rapport scientifique en PDF, à lire en premier** (source LaTeX et bibliographie dans le même dossier).
+- `rapport_ADFA_Jad_Falaq.pdf` : copie du rapport PDF à la racine.
+- `SVM à contrainte de chance sur ADFA-LD.pdf` : présentation de soutenance (15 diapositives, 15 minutes).
 - `docs/RAPPORT_FINAL.md` : rapport final détaillé, en Markdown.
 - `docs/figures/` : figures de la présentation (300 dpi) et leur index.
 - `docs/CODE_FINAL.md` : bilan de la finalisation du code.
