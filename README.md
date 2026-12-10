@@ -35,6 +35,28 @@ L'étape 3 et la partie F, qui ont déjà consulté le test une fois, ne sont pa
 - **Ajustements non optimaux dans les expériences** (exclus et comptés) : 28 sur 17 280 (Monte Carlo v2, `outputs/montecarlo/fits.json`), 2 sur 7 560 (`outputs/montecarlo_cal/verdict.json`), 1 (`outputs/montecarlo_hd/verdict.json`), 12 plis sur 4 680 (`outputs/representation_cv/folds.csv`).
 - **Graines :** `seed: 42` et `d11_split_seed: 1101` dans `config.yaml`. Toutes les graines aléatoires dérivent de `seed` par `numpy.random.SeedSequence` sur une clé (`key_rng` dans `src/hids/montecarlo.py`). Les résultats ne dépendent ni de l'ordre d'exécution, ni du nombre de processus, ni de `PYTHONHASHSEED` (tests dédiés).
 
+## Régénérer les jeux de données et les modèles
+
+Commandes testées le 2026-12-10 dans un dossier vide (`--outputs <dossier>`), en 5 min 20 s :
+
+```bash
+python scripts/02_build_datasets.py --n 3 5 7 --outputs <dossier>
+python scripts/07a_split.py --outputs <dossier>
+python scripts/07a_groups.py --outputs <dossier>
+python scripts/07b_representation_cv.py --processes 8 --outputs <dossier>
+python scripts/12_train_real.py --processes 8 --outputs <dossier>
+```
+
+**Résultat de la comparaison avec `outputs/` :**
+- **Identiques :** `outputs/datasets` (métadonnées et colonnes octet par octet, matrices creuses égales pour n = 3, 5, 7), le split D11, les groupes, la short-list, et les modèles forêt aléatoire et STIDE (même SHA-256).
+- **Différents, et c'est attendu :** les seuils à FPR 1 % de tous les modèles linéaires, depuis la correction du seuil (exprimé dans l'unité de chaque modèle). Le critère de sélection interne en dépend : la configuration choisie change donc pour `class` gaussien p = 0,90, `hybrid`, `ls` et `class` Cantelli p = 0,80, et leurs coefficients changent aussi. Pour les autres modèles linéaires, w et b sont identiques, seul le seuil change.
+- **Pour reproduire exactement les modèles gelés,** utilisez le code du tag `prereg-v1` (`git checkout prereg-v1`, puis les mêmes commandes). Les SHA-256 des pickles restent propres à l'environnement : ils sont vérifiés dans `docs/prereg.lock.json` pour les fichiers d'origine.
+
+**Ce qui ne se régénère pas :**
+- `class_cal_tampon` : il dépend de la moitié d'exploration. Le recréer dans un dossier vide demanderait une nouvelle ouverture du test, refusée par principe (`scripts/12b_exploration.py` ne rejoue que la sauvegarde existante).
+- `outputs/seal_log.jsonl`, `outputs/final/`, `outputs/final_cache/` et `outputs/exploration/` : ils consignent des ouvertures uniques du test.
+- Les résultats de l'étape 3 (test du devoir) : un nouvel accès `assignment` est refusé par le code.
+
 ## État du test
 
 Tout accès au test passe par `hids.seal.load_test` et s'écrit dans `outputs/seal_log.jsonl`.
