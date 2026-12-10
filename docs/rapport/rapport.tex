@@ -1,0 +1,503 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{french}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\graphicspath{{../figures/}{figures/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\cc}{\code{class\_cal}}
+\newcommand{\Snorm}{S_{\text{Normal}}}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemme}{Lemme}
+\theoremstyle{remark}
+\newtheorem*{remarque}{Remarque}
+
+\title{SVM à contrainte de chance pour la détection d'intrusion\\ sur traces d'appels système (ADFA-LD)\\[4pt]
+\large Garantie probabiliste de marge, faisabilité et décalage de distribution}
+\author{Jad Falaq\\ ENSIAS, cycle ingénieur en intelligence artificielle\\ Encadrant : Pr.~Abdellatif El~Afia}
+\date{Décembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Nous étudions si un classifieur linéaire à contrainte de chance, appris sur des comptes d'appels système, garantit sur de nouvelles traces une fréquence de marge $S(p)$ au moins égale au niveau visé $p$. Le modèle principal calibre la marge sur une moitié indépendante de l'entraînement. Les hypothèses, seuils et modèles ont été gelés par empreinte SHA-256 avant l'ouverture unique d'un test scellé de 3372 traces normales et 241 attaques. \textbf{Résultat principal, défavorable :} la garantie n'est pas démontrée ($\Snorm = 0{,}834$, borne inférieure unilatérale à 95~\% de $0{,}823$, sous le seuil pré-enregistré de $0{,}87$), et le décalage de distribution observé sur une moitié d'exploration se réplique sur la moitié scellée. La règle de Cantelli est infaisable sur ces données. Le résultat le plus robuste est méthodologique : la condition $\delta^\star > \kappa$, démontrée ici, prédit avant tout apprentissage si le modèle s'abstient, ce que confirment 12\,111 répétitions simulées. Pour la détection seule, une forêt aléatoire domine nettement les modèles linéaires. Nous ne revendiquons aucune supériorité sur l'état de l'art.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+%======================================================================
+\section{Introduction}
+
+\paragraph{Question.} Un détecteur d'intrusion hôte classe des traces d'appels système en normales ou en attaques. Au-delà de l'exactitude, un exploitant veut une garantie : que le taux de fausses alarmes ne dépasse pas un niveau annoncé. Les SVM à contrainte de chance~\cite{shivaswamy2006,lanckriet2002,wang2018} offrent une telle garantie, sous des hypothèses sur la loi des données. La question de ce travail est : \emph{cette garantie, établie sur l'entraînement, tient-elle sur de nouvelles traces d'ADFA-LD ?}
+
+\paragraph{Hypothèse falsifiable.} Écrite et verrouillée avant le test final (section~\ref{sec:protocole}) : pour le modèle principal à $p = 0{,}90$, la fréquence de satisfaction des traces normales vérifie $\Snorm \ge p - \delta$ avec $\delta = 0{,}03$.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item Une démonstration de la condition de faisabilité $\delta^\star > \kappa$ du SVM à contrainte de chance par classe (proposition~\ref{prop:faisabilite}), et sa validation sur 12\,111 répétitions simulées.
+  \item Un mode calibré (\cc) qui sépare l'apprentissage de la direction et la calibration de la marge, et qui corrige en simulation l'érosion de la garantie en grande dimension, au prix d'abstentions.
+  \item Une évaluation pré-enregistrée et scellée sur ADFA-LD, avec résultats défavorables rapportés à égalité.
+  \item Une localisation, exploratoire, du décalage de distribution dans les traces sans appel rare.
+\end{enumerate}
+
+\paragraph{Non-contributions.} Aucune supériorité sur un article publié n'est revendiquée. Aucune robustesse adversariale n'est certifiée. Aucune référence publiée n'a été reproduite (section~\ref{sec:limites}).
+
+%======================================================================
+\section{État de l'art}
+\label{sec:etat-art}
+
+\subsection{Positionnement}
+
+Trois lignes de travaux encadrent ce sujet.
+\begin{itemize}
+  \item \textbf{Classification sous incertitude et contraintes de chance.} Lanckriet et al.~\cite{lanckriet2002} bornent la probabilité d'erreur dans le pire cas sur toutes les lois de moyenne et covariance données. Shivaswamy, Bhattacharyya et Smola~\cite{shivaswamy2006} imposent une contrainte de chance par exemple, réécrite en cône de second ordre (SOCP), avec un facteur $\kappa$ gaussien ou issu de l'inégalité de Tchebychev--Cantelli. Wang, Fan et Pardalos~\cite{wang2018} en donnent une version robuste fondée sur les moments d'ordre deux. Lin et al.~\cite{lin2024} et Faccini et al.~\cite{faccini2022} étendent ces modèles à l'optimisation distributionnellement robuste (DRO).
+  \item \textbf{Robustesse et régularisation.} Xu, Caramanis et Mannor~\cite{xu2009} relient la robustesse du SVM aux perturbations bornées et sa régularisation. Trafalis et Gilbert~\cite{trafalis2006} proposent des SVM robustes de classification et de régression.
+  \item \textbf{Détection d'intrusion hôte.} Forrest et al.~\cite{forrest1996} fondent la détection par séquences d'appels système (STIDE, utilisé ici comme baseline). Creech et Hu introduisent ADFA-LD comme successeur des collections KDD~\cite{creech2013}, puis une approche sémantique par motifs d'appels contigus et discontigus~\cite{creech2014}. Hu, Liao et Vemuri~\cite{hu2003} appliquent des SVM robustes à la détection d'anomalies. Davenport et al.~\cite{davenport2010} traitent le réglage d'un SVM sous contrainte de taux de fausses alarmes (Neyman--Pearson).
+\end{itemize}
+Les travaux sur les attaques adversariales des détecteurs~\cite{han2021,sheatsley2022} ne sont pas traités ici : aucune robustesse adversariale n'est revendiquée.
+
+\subsection{Matrice d'antériorité}
+
+\begin{table}[H]
+\centering\small
+\caption{Matrice d'antériorité : ce qui existe, sous quelles hypothèses, et ce que ce travail ajoute ou n'ajoute pas.}
+\label{tab:anteriorite}
+\begin{tabularx}{\textwidth}{>{\raggedright}p{2.6cm} >{\raggedright}X >{\raggedright}X >{\raggedright\arraybackslash}X}
+\toprule
+Référence & Résultat existant & Hypothèses & Lien avec ce travail \\
+\midrule
+Lanckriet et al. 2002~\cite{lanckriet2002} & Borne de pire cas sur l'erreur, via moyenne et covariance & Moments connus & Même facteur $\kappa = \sqrt{p/(1-p)}$ que notre règle de Cantelli \\
+Shivaswamy et al. 2006~\cite{shivaswamy2006} (R14) & Contrainte de chance par point, réécriture SOCP & Moments par point connus ; gaussien ou Tchebychev & Base de nos modes \code{point} et \code{class} ; nous ajoutons la condition de faisabilité \\
+Wang, Fan, Pardalos 2018~\cite{wang2018} (R15) & SVM à contrainte de chance robuste aux moments d'ordre deux & Moments estimés, ensemble d'ambiguïté & Comparateur le plus proche ; nous ne le reproduisons pas \\
+Faccini et al. 2022~\cite{faccini2022} (R39) ; Lin et al. 2024~\cite{lin2024} (R18) & Modèles RO et DRO pour SVM & Ensembles d'ambiguïté & Perspective : réponse théorique au décalage observé \\
+Xu et al. 2009~\cite{xu2009} (R1) & Équivalence robustesse--régularisation & Perturbations bornées & Cadre de lecture du ridge ; non utilisé directement \\
+Forrest et al. 1996~\cite{forrest1996} & STIDE, fenêtres d'appels & Normalité apprise & Baseline reproduite (fenêtres de 6) \\
+Creech et Hu 2013, 2014~\cite{creech2013,creech2014} & Jeu ADFA-LD ; détection sémantique & Découpage propre aux auteurs & Données utilisées ; résultats non reproduits \\
+Davenport et al. 2010~\cite{davenport2010} (R4) & SVM sous contrainte de FPR & Seuils réglés par validation & Notre seuil à FPR 1~\% lu sur le train suit ce principe \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Trois lectures approfondies}
+
+\paragraph{Lecture théorique : Shivaswamy, Bhattacharyya et Smola~\cite{shivaswamy2006}.} Pour un point aléatoire $X$ de moyenne $\mu$ et de covariance $\Sigma$, la contrainte $\mathbb{P}[y(w^\top X + b) \ge 1 - \xi] \ge p$ est remplacée par une contrainte conique $y(w^\top\mu + b) \ge 1 - \xi + \kappa\|\Sigma^{1/2} w\|$. Le facteur vaut $\Phi^{-1}(p)$ si $X$ est gaussien (équivalence exacte), et $\sqrt{p/(1-p)}$ pour toute loi de mêmes moments (condition suffisante). \emph{Ce que nous reprenons :} la réécriture SOCP et les deux règles. \emph{Ce qui ne se transporte pas tel quel :} les moments y sont supposés connus pour chaque point, alors que nous n'observons qu'une trace par exemple. Nous les estimons donc par classe (section~\ref{sec:formulations}), ce qui change l'objet de la garantie.
+
+\paragraph{Lecture la plus proche du modèle : Wang, Fan et Pardalos~\cite{wang2018}.} Ils rendent la contrainte robuste à l'incertitude sur les moments d'ordre deux. \emph{Lien :} notre tampon $\kappa' = \kappa + \Delta$, dimensionné sur le décalage mesuré, en est une version heuristique, et il s'est révélé infaisable (section~\ref{sec:exploration}). Une formulation fondée sur un ensemble d'ambiguïté calibré est la perspective naturelle.
+
+\paragraph{Lecture cyber : Creech et Hu~\cite{creech2013,creech2014}.} ADFA-LD a été conçu pour remplacer les collections KDD, jugées obsolètes. Les auteurs y proposent une représentation sémantique des traces. \emph{Conditions de transfert :} leur découpage entre entraînement et test et leurs métriques ne coïncident pas avec notre protocole par dossier d'attaque, ce qui interdit de comparer directement nos chiffres aux leurs.
+
+%======================================================================
+\section{Problème, menace et données}
+\label{sec:donnees}
+
+\paragraph{Menace et attaquant.} L'attaquant compromet un hôte Linux et produit des traces d'appels système, par six familles d'attaques : Adduser, Hydra\_FTP, Hydra\_SSH, Java\_Meterpreter, Meterpreter, Web\_Shell. Le détecteur observe la séquence complète d'appels d'un processus. \emph{Variables modifiables :} un attaquant peut insérer des appels supplémentaires (mimétisme). \emph{Variables immuables :} les appels que son action exige ne peuvent pas être retirés. L'insertion n'est étudiée qu'à titre exploratoire (annexe~\ref{ann:extensions}), et aucune robustesse n'est revendiquée.
+
+\paragraph{Données.} ADFA-LD~\cite{creech2013}, collection de traces d'un serveur Ubuntu, reçue dans le dossier du projet (énoncé du devoir, lien IEEE \code{arnumber=6743952}). La licence et la version publiée n'apparaissent pas dans l'archive reçue : elles restent à vérifier auprès des auteurs. Les données ne sont pas redistribuées : le dépôt n'en contient que des empreintes, et une mini-arborescence synthétique sert aux tests.
+
+\begin{table}[H]
+\centering
+\caption{Découpage des données. L'unité statistique est la trace.}
+\label{tab:donnees}
+\begin{tabular}{lrrr}
+\toprule
+Ensemble & Normales & Attaques & Dossiers d'attaque \\
+\midrule
+Entraînement & 833 & 505 (dossiers 1 à 7) & 42 \\
+Exploration (moitié de la validation) & 1000 & 0 & 0 \\
+Test scellé & 3372 & 241 (dossiers 8 à 10) & 18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le dossier de validation compte 4372 normales, et non 4373 : le 4373\textsuperscript{e} fichier est un \code{.DS\_Store}. Sa scission en exploration et en moitié scellée est tirée avec une graine fixe, et ses deux listes sont figées par SHA-256.
+
+\paragraph{Anti-fuite.} Les validations croisées sont groupées : groupe = dossier d'attaque, ou composante de traces normales de similarité de Jaccard $\ge 0{,}9$ (712 groupes, au plus 8 traces). 75 des 833 normales d'entraînement sont des doublons exacts, regroupés ainsi. Tout ce qui est appris (colonnes, moments, hyperparamètres, seuils) l'est sur l'entraînement seul. Des tests vérifient qu'aucune trace d'un pli externe n'intervient dans l'entraînement ou la sélection interne.
+
+%======================================================================
+\section{Formulations}
+\label{sec:formulations}
+
+\begin{table}[H]
+\centering\small
+\caption{Symboles.}
+\begin{tabular}{ll}
+\toprule
+$x \in \mathbb{R}^d$ & représentation d'une trace (comptes d'appels transformés) \\
+$y \in \{+1,-1\}$ & attaque ou normal \\
+$f(x) = w^\top x + b$ & score ; marge $Z = y f(x)$ \\
+$\mu_y,\ \Sigma_y$ & moyenne et covariance de la classe $y$, estimées sur l'entraînement \\
+$L_y$ & facteur de Cholesky de $\Sigma_y + c\,\tfrac{\mathrm{tr}\,\Sigma_y}{d} I$ (ridge, $c>0$) \\
+$p \in [1/2, 1[$ & niveau visé ; $\kappa$ : facteur de la règle \\
+$\xi$ & variables d'écart ; $C > 0$ : pénalité \\
+$\delta^\star$ & indice de séparation (équation~\eqref{eq:delta}) \\
+$S_y(p)$ & fréquence de satisfaction de la classe $y$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{SVM standard (\code{svc}).}
+\begin{equation}
+\min_{w,b,\xi}\ \tfrac12\|w\|^2 + C\textstyle\sum_i \xi_i \quad \text{s.c.}\quad y_i(w^\top x_i + b) \ge 1 - \xi_i,\ \ \xi_i \ge 0.
+\end{equation}
+
+\paragraph{Contrainte de chance par classe (\code{class}).} Pour une nouvelle trace $X$ de la classe $y$, on veut $\mathbb{P}[y(w^\top X + b) \ge 1 - \xi_y] \ge p$. On impose sa réécriture conique :
+\begin{equation}
+\label{eq:class}
+\min_{w,b,\xi}\ \tfrac12\|w\|^2 + C(\xi_+ + \xi_-) \quad \text{s.c.}\quad y\,(w^\top\mu_y + b) \ge 1 - \xi_y + \kappa\,\|L_y^\top w\|,\ \ \xi_y \ge 0,\ y \in \{+1,-1\},
+\end{equation}
+avec $\kappa = \Phi^{-1}(p)$ (règle gaussienne) ou $\kappa = \sqrt{p/(1-p)}$ (règle de Cantelli).
+
+\paragraph{Variantes.} \code{point} : une contrainte par trace, $y_i(w^\top x_i + b) \ge 1 - \xi_i + \kappa\|L_{y_i}^\top w\|$. \code{hybrid} : contraintes de \code{svc} plus le bloc de~\eqref{eq:class}. \code{ls} : version moindres carrés,
+\begin{equation}
+\min_{w,b}\ \tfrac12\|w\|^2 + \tfrac{\gamma}{2}\textstyle\sum_i \big[(1 - y_i f(x_i))^2 + w^\top\Sigma_{y_i} w\big],
+\end{equation}
+résolue en forme fermée. Cette définition est \emph{provisoire} : elle omet le facteur $\kappa^2$ devant $w^\top\Sigma w$ de la version LS-SVC probabiliste~\cite{suykens1999} des travaux pratiques, et équivaut donc à $\kappa = 1$.
+
+\paragraph{Dual du mode \code{point}.}
+\begin{equation}
+\max_{\alpha, z}\ \textstyle\sum_i \alpha_i - \tfrac12\big\|\sum_i(\alpha_i y_i x_i - \kappa L_{y_i} z_i)\big\|^2 \quad \text{s.c.}\quad \sum_i \alpha_i y_i = 0,\ 0 \le \alpha_i \le C,\ \|z_i\| \le \alpha_i,
+\end{equation}
+avec $w = \sum_i(\alpha_i y_i x_i - \kappa L_{y_i} z_i)$. Il s'obtient en écrivant $\kappa\alpha_i\|L^\top w\| = \max_{\|z_i\|\le\alpha_i}\kappa z_i^\top L^\top w$ dans le lagrangien.
+
+\paragraph{Faisabilité.} L'indice de séparation est
+\begin{equation}
+\label{eq:delta}
+\delta^\star = \max_w\ w^\top(\mu_+ - \mu_-) \quad \text{s.c.}\quad \|L_+^\top w\| + \|L_-^\top w\| \le 1.
+\end{equation}
+
+\paragraph{Mode calibré (\cc, modèle principal).} L'entraînement est scindé en deux parties A et B, par groupe et par classe. La direction $w_A$ est apprise par~\eqref{eq:class} sur A. Sur B, avec $u = w_A^\top x$, on note $a_y$ et $s_y$ la moyenne et l'écart-type de $u$ par classe, puis
+\begin{equation}
+\delta_{ho} = \frac{a_+ - a_-}{s_+ + s_-},\qquad g = \frac{a_+ - a_-}{2} - \kappa\,\frac{s_+ + s_-}{2},\qquad w = \frac{w_A}{g},\qquad b = \frac{1}{g}\Big(-\frac{a_+ + a_-}{2} + \kappa\frac{s_+ - s_-}{2}\Big).
+\end{equation}
+Si $\delta_{ho} \le \kappa$, le modèle \textbf{s'abstient}. Sinon, la marge vaut exactement $1$ au niveau $\kappa$ pour les deux classes sur B.
+
+\paragraph{Fréquence de satisfaction.} $S_y(p)$ est la fraction des traces de la classe $y$ telles que $y f(x) \ge 1 - \xi_y$, avec $\xi_y = 0$ pour \cc. Elle est calculée seulement hors abstention, et toujours rapportée avec le taux d'abstention.
+
+%======================================================================
+\section{Démonstrations}
+\label{sec:preuves}
+
+\begin{proposition}[Équivalence gaussienne exacte]
+\label{prop:gauss}
+Si $X \sim \mathcal{N}(\mu, \Sigma)$ et $p \ge 1/2$, alors $\mathbb{P}[y(w^\top X + b) \ge 1-\xi] \ge p$ si et seulement si $y(w^\top\mu + b) \ge 1 - \xi + \Phi^{-1}(p)\|\Sigma^{1/2}w\|$.
+\end{proposition}
+\begin{proof}
+$Z = y(w^\top X + b)$ est gaussien de moyenne $m = y(w^\top\mu + b)$ et d'écart-type $\sigma = \|\Sigma^{1/2}w\|$. Si $\sigma > 0$, $\mathbb{P}[Z \ge 1-\xi] = \Phi\big((m - 1 + \xi)/\sigma\big)$, qui est $\ge p$ si et seulement si $m - 1 + \xi \ge \Phi^{-1}(p)\sigma$. Le cas $\sigma = 0$ est immédiat.
+\end{proof}
+
+\begin{proposition}[Condition suffisante de Cantelli]
+Pour toute loi de moyenne $\mu$ et de covariance $\Sigma$, la contrainte $y(w^\top\mu + b) \ge 1 - \xi + \sqrt{p/(1-p)}\,\|\Sigma^{1/2}w\|$ implique $\mathbb{P}[y(w^\top X + b) \ge 1 - \xi] \ge p$.
+\end{proposition}
+\begin{proof}
+Avec $t = m - (1 - \xi) \ge \kappa\sigma$, l'inégalité de Cantelli donne $\mathbb{P}[Z < 1 - \xi] \le \mathbb{P}[Z - m \le -t] \le \sigma^2/(\sigma^2 + t^2) \le 1/(1+\kappa^2) = 1 - p$.
+\end{proof}
+
+\paragraph{Convexité.} Pour $p \ge 1/2$, on a $\kappa \ge 0$ pour les deux règles, et $w \mapsto \kappa\|L^\top w\|$ est convexe. Les contraintes sont donc des cônes de second ordre et le problème est un SOCP convexe. Pour $p < 1/2$, on aurait $\kappa_{\text{gauss}} < 0$ et la contrainte ne serait plus convexe : le code refuse ce cas.
+
+\begin{proposition}[Faisabilité]
+\label{prop:faisabilite}
+Le problème~\eqref{eq:class} admet une solution $w \ne 0$ si et seulement si $\delta^\star > \kappa$.
+\end{proposition}
+\begin{proof}
+Notons $\Delta = \mu_+ - \mu_-$ et $\rho(w) = \|L_+^\top w\| + \|L_-^\top w\|$. En sommant les deux contraintes, $b$ s'élimine :
+\[
+\xi_+ + \xi_- \ \ge\ 2 - \big(w^\top\Delta - \kappa\rho(w)\big).
+\]
+Réciproquement, pour tout $w$, on peut choisir $b$ pour que les deux contraintes soient tendues avec $\xi_+ + \xi_-$ égal à ce minorant tronqué à 0. La valeur optimale vaut donc $\min_w\, \tfrac12\|w\|^2 + C\max\big(0,\ 2 - w^\top\Delta + \kappa\rho(w)\big)$, à la contrainte $\xi_y \ge 0$ près (qui ne change pas l'argument ci-dessous).
+
+\emph{(i) Si $\delta^\star \le \kappa$}, alors par homogénéité $w^\top\Delta \le \delta^\star\rho(w) \le \kappa\rho(w)$ pour tout $w$. Le terme d'écart vaut au moins $2$, et l'objectif au moins $\tfrac12\|w\|^2 + 2C$, minimal en $w = 0$ seulement.
+
+\emph{(ii) Si $\delta^\star > \kappa$}, il existe $\bar w$ avec $\bar w^\top\Delta - \kappa\rho(\bar w) = \eta > 0$. Pour $t > 0$ petit, $w = t\bar w$ donne un objectif $\tfrac12 t^2\|\bar w\|^2 + C(2 - t\eta) < 2C$ dès que $t < 2C\eta/\|\bar w\|^2$. L'optimum n'est donc pas $w = 0$.
+\end{proof}
+\begin{remarque}
+À covariances égales $L_+ = L_- = L$, $\delta^\star = \tfrac12\|L^{-1}\Delta\|$, soit la moitié de la distance de Mahalanobis. Le même raisonnement, appliqué à la partie B, justifie le critère d'abstention de \cc.
+\end{remarque}
+
+\begin{lemme}[Conditionnement après ridge]
+Si $\Sigma \succeq 0$ et $t = \mathrm{tr}\,\Sigma > 0$, alors $\mathrm{cond}\big(\Sigma + c\tfrac{t}{d}I\big) \le 1 + d/c$, avec égalité si $\Sigma$ est de rang~1.
+\end{lemme}
+\begin{proof}
+Les valeurs propres deviennent $\lambda_i + \epsilon$ avec $\epsilon = ct/d$. Donc $\mathrm{cond} \le (\lambda_{\max} + \epsilon)/\epsilon = 1 + \lambda_{\max} d/(ct) \le 1 + d/c$, puisque $\lambda_{\max} \le t$.
+\end{proof}
+
+\paragraph{Contre-exemple à la règle gaussienne.} Soit $X$ la loi à deux points de moyenne nulle et de variance $1$ : elle prend la valeur $-t$ avec probabilité $1/(1+t^2)$, et $1/t$ sinon. Avec $t = \Phi^{-1}(0{,}9)$, un seuil placé juste au-dessus de $-t$ n'est franchi qu'avec probabilité $t^2/(1+t^2) = 0{,}6216$, alors que la règle gaussienne annonce $0{,}9$.
+
+\paragraph{Vérifications numériques.} La suite de tests vérifie notamment :
+\begin{itemize}
+  \item l'écart primal--dual relatif et les complémentarités KKT du mode \code{point}, sous $10^{-6}$ ;
+  \item la proposition~\ref{prop:gauss}, sur $2 \times 10^6$ tirages, à 5 erreurs-types binomiales ;
+  \item $\delta^\star$ dans les cas fermés (covariances identité ; dimension 1) ;
+  \item le contre-exemple et la borne du lemme.
+\end{itemize}
+
+\paragraph{Ce qui n'est pas prouvé.}
+\begin{itemize}
+  \item La garantie porte sur une loi \emph{fixe} : aucune borne n'est démontrée sous décalage de distribution.
+  \item $\mu_y$ et $\Sigma_y$ sont \emph{estimés} : la proposition~\ref{prop:gauss} s'applique aux vrais moments. L'erreur d'estimation n'est traitée qu'empiriquement (section~\ref{sec:simulation}).
+  \item L'indépendance des traces est supposée, alors qu'ADFA-LD n'a pas d'identifiant de session.
+  \item Les bornes de généralisation de Rademacher calculées sont vides (supérieures à 1).
+\end{itemize}
+
+%======================================================================
+\section{Implémentation et reproductibilité}
+
+\begin{itemize}
+  \item \textbf{Langage et dépendances :} Python 3.14.7, versions figées dans \code{requirements.txt}.
+  \item \textbf{Solveur :} les SOCP sont résolus par Clarabel 0.11.1~\cite{goulart2024} via CVXPY 1.9.3~\cite{diamond2016}, avec les tolérances par défaut ($10^{-8}$ sur l'écart et la faisabilité). Le statut \code{optimal\_inaccurate} est refusé. Les 16 modèles gelés qui portent un statut sont tous \code{optimal}.
+  \item \textbf{Graines :} graine unique (42) dans \code{config.yaml}, dérivée par clé (\code{SeedSequence}). Les résultats ne dépendent ni de l'ordre d'exécution ni du nombre de processus.
+  \item \textbf{Tests et régénération :} 321 tests automatisés. Les jeux de données se régénèrent à l'identique depuis un dossier vide.
+  \item \textbf{Scellement :} tout accès au test passe par une porte unique qui journalise chaque appel (12 lignes au total, une seule ouverture finale). Le pré-enregistrement, les listes d'identifiants et les 18 modèles gelés sont verrouillés par SHA-256 (tag \code{prereg-v1}), puis les résultats sont commités (tag \code{final-v1}).
+\end{itemize}
+
+%======================================================================
+\section{Validation en simulation}
+\label{sec:simulation}
+
+Cinq lois de comptes sont simulées : gaussienne, Poisson, binomiale négative, Dirichlet-multinomiale et ZINB. Leurs moments empiriques sont calibrés sur 200 graines : la moyenne des scores $z$ reste entre $-0{,}21$ et $0{,}21$, et leur écart-type entre $0{,}91$ et $1{,}11$.
+
+\begin{table}[H]
+\centering\small
+\caption{Critères déclarés d'avance en simulation (grille v2 et compléments).}
+\begin{tabularx}{\textwidth}{>{\raggedright}X >{\raggedright\arraybackslash}X}
+\toprule
+Constat & Chiffres \\
+\midrule
+$\delta^\star > \kappa$ prédit la dégénérescence & 0 dégénéré sur 6473 (gaussien) et 3238 (Cantelli) répétitions à $\delta^\star/\kappa \ge 1{,}1$ ; 2400 sur 2400 à $< 0{,}9$ \\
+Règle gaussienne en séparation suffisante & Respectée dans 72 cellules sur 72 (loi gaussienne) ; à $N = 833$, $S$ au plus $0{,}018$ sous $p$ sur toutes les lois \\
+Cantelli & Respectée dans 108 cellules sur 108, mais très conservatrice ($S$ moyen de $0{,}989$) \\
+Érosion avec $d/N$ & $S - p \approx -0{,}07\, d/N$ empiriquement ($\delta^\star = 3{,}5$, $p = 0{,}90$) ; $\hat\delta$ surestime $\delta^\star$ de $46~\%$ à $d/N = 1$ \\
+Calibration \cc & $S - p$ entre $-0{,}018$ et $+0{,}001$ hors abstention ; abstention jusqu'à $48~\%$ à $\delta^\star = 2$ et $d/N = 1$ \\
+Décalage de moyenne de $20~\%$ & Perte de $S$ jusqu'à $0{,}49$ pour la règle gaussienne ; un $\kappa$ plus grand sert de tampon \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{couverture_contrainte_de_chance.png}
+\caption{Couverture empirique de la contrainte de chance. En simulation (cellules faisables, $N = 833$), la règle gaussienne suit la diagonale et Cantelli est très conservateur. Sur ADFA-LD, $\Snorm$ tient sur l'entraînement hors pli mais tombe sous $p$ sur le test scellé. Sources : \code{outputs/montecarlo/table.csv}, \code{outputs/final/par\_modele.csv}.}
+\label{fig:couverture}
+\end{figure}
+
+%======================================================================
+\section{Données réelles : représentation, comptes et scores}
+
+\paragraph{Représentation.} À $p = 0{,}90$, toutes les configurations de 3, 5 et 7-grammes sont infaisables : $\delta_V$ vaut de $0{,}49$ à $0{,}88$, sous $\kappa = 1{,}28$. Seul l'\emph{unigramme} (comptes des 150 appels, transformation $\log(1+x)$) est faisable ($\delta_V \approx 1{,}31$). Il a donc été retenu pour sa faisabilité, pas pour sa performance de détection. La covariance n'est de rang plein dans aucune représentation.
+
+\paragraph{Comptes.} La binomiale négative est préférée à Poisson pour $98{,}3~\%$ des appels (rapport de vraisemblance, correction de Holm). Elle reste toutefois rejetée par le $\chi^2$ de Pearson pour $64{,}4~\%$ d'entre eux.
+
+\paragraph{Scores.} La normalité des scores hors pli est rejetée (Anderson--Darling) pour tous les modèles et les deux classes, avec une queue basse plus lourde que la gaussienne. C'est le côté défavorable à la garantie.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{qqplot_scores.png}
+\caption{Diagramme quantile--quantile des scores hors pli, par classe. Source : \code{outputs/scores/oof\_scores.csv}.}
+\end{figure}
+
+\paragraph{Distances entre lois et catégories (exigence 10).} Les distributions d'appels de deux traces sont comparées par les divergences de Kullback--Leibler (lissée), de Jensen--Shannon et par la distance de Hellinger~\cite{cha2007}, avec un lissage de Laplace $\alpha = 1$ estimé sur l'entraînement. Les appels, vus comme catégories, sont comparés par Overlap et VDM~\cite{li2010}, et les marges par une distance de Mahalanobis~\cite{ghojogh2022}.
+\begin{itemize}
+  \item JS et Hellinger donnent des noyaux semi-définis positifs, ce qui n'est pas le cas de KL.
+  \item La variabilité entre traces normales couvre presque toute celle des attaques : seules $2{,}8~\%$ des attaques dépassent le quantile à $99~\%$ de JS entre paires normales.
+  \item Wasserstein, MMD et la variation totale n'ont pas été calculés. Aucun certificat DRO n'est déduit de ces divergences.
+\end{itemize}
+
+%======================================================================
+\section{Protocole confirmatoire et résultats}
+\label{sec:protocole}
+
+\subsection{Protocole}
+Les hypothèses, seuils, représentation et modèles ont été fixés dans \code{docs/prereg.md}, puis verrouillés avant l'ouverture unique du test scellé. Les hyperparamètres sont choisis par validation croisée imbriquée groupée (externe 5 plis, interne 3), avec une grille de 9 configurations par modèle et un critère commun : le rappel à FPR $\le 1~\%$, seuil lu sur les normales internes hors pli. H1 et H3 ont été formulées après la mesure sur la moitié d'exploration : le test scellé vaut réplication, pas découverte.
+
+\subsection{Résultats}
+
+\begin{table}[H]
+\centering\small
+\caption{Hypothèses confirmatoires (correction de Holm). Source : \code{docs/results\_final.md}.}
+\label{tab:hypotheses}
+\begin{tabularx}{\textwidth}{l >{\raggedright}X >{\raggedright}X >{\raggedright\arraybackslash}p{3.2cm}}
+\toprule
+& Hypothèse & Résultat & Décision \\
+\midrule
+H1 & $\Snorm \ge 0{,}87$, \cc\ gaussien $p = 0{,}90$ & $\Snorm = 0{,}834$, borne inférieure $0{,}823$ & H0 non rejetée : garantie \textbf{non démontrée} \\
+H2 & Idem, règle de Cantelli & Modèle en abstention & Non évaluable \\
+H3 & $\Snorm$ scellé $< 0{,}913 - 0{,}03$ & $\Snorm = 0{,}834$, $p < 0{,}001$ & H0 rejetée : le décalage \textbf{se réplique} \\
+H4 & Non-infériorité du rappel à FPR 1~\% face au SVM & Différence brute $-0{,}714$ & \textbf{Non interprétable} (défaut de seuil) \\
+H5 & $\Snorm \ge 0{,}87$, variante tampon & Modèle en abstention & Non évaluable \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{H1_S_normal_scelle.png}\hfill
+\includegraphics[width=0.49\textwidth]{H3_decalage.png}
+\caption{À gauche, H1 : $\Snorm$ sur le test scellé avec IC exact de Clopper--Pearson~\cite{clopper1934}, face au seuil pré-enregistré. À droite, H3 : $\Snorm$ de \cc\ sur l'entraînement hors pli, l'exploration et le test scellé. Sources : \code{outputs/final/par\_modele.csv}, \code{outputs/results/oof\_summary.csv}, \code{outputs/exploration/verdict.json}.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.58\textwidth]{H2_cantelli_infaisable.png}\hfill
+\includegraphics[width=0.40\textwidth]{H5_tampon_infaisable.png}
+\caption{H2 et H5 non évaluables : la séparation calibrée $\delta_{ho}$ des modèles gelés reste sous $\kappa$ pour Cantelli (à gauche), et sous $\kappa' = \kappa + 0{,}86$ pour la variante tampon (à droite), conformément à la proposition~\ref{prop:faisabilite}.}
+\end{figure}
+
+\subsection{Comparaison aux baselines}
+
+\begin{table}[H]
+\centering\small
+\caption{Entraînement, validation croisée imbriquée hors pli, seuil à FPR 1~\% lu sur le train (version corrigée, section~\ref{sec:defaut}). PR-AUC : moyenne des plis, IC bootstrap par groupes en annexe. Sources : \code{outputs/results\_v2/oof\_summary.csv}, \code{outputs/extra\_metrics/}.}
+\begin{tabular}{lrrrrr}
+\toprule
+Modèle & Abstention & $\Snorm$ & Rappel à FPR 1~\% & FPR au seuil & PR-AUC \\
+\midrule
+\cc\ gaussien $p = 0{,}80$ & 0~\% & 0,825 & 0,550 & 0,7~\% & 0,935 \\
+\cc\ gaussien $p = 0{,}90$ & 20~\% & 0,913 & 0,474 & 1,2~\% & 0,924 \\
+\cc\ Cantelli, tout $p$ & 100~\% & --- & --- & --- & --- \\
+\code{class} gaussien $p = 0{,}90$ & 0~\% & 0,891 & 0,471 & 0,7~\% & 0,948 \\
+SVM linéaire (\code{svc}) & 0~\% & 0,745 & 0,525 & 0,8~\% & 0,946 \\
+Forêt aléatoire & 0~\% & --- & 0,828 & 1,3~\% & 0,989 \\
+STIDE~\cite{forrest1996} & 0~\% & --- & 0,210 & 0,7~\% & 0,812 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{comparaison_baseline_SVM.png}
+\caption{Rappel à FPR 1~\% et PR-AUC sur l'entraînement hors pli. \cc\ fait à peu près jeu égal avec le SVM linéaire ; la forêt aléatoire domine.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{taux_TPR_FPR.png}
+\caption{TPR et FPR avec IC à 95~\%. À gauche, l'entraînement hors pli, où le FPR est proche de la cible. À droite, le test scellé, pour les seuls modèles non touchés par le défaut de seuil : le FPR y dépasse la cible ($7{,}9~\%$ et $4{,}6~\%$, bornes supérieures unilatérales $8{,}7~\%$ et $5{,}3~\%$), autre signe du décalage.}
+\end{figure}
+
+En leave-one-family-out, le rappel de \cc\ tombe entre $0{,}165$ et $0{,}426$ selon la famille non vue, contre $0{,}603$ à $0{,}904$ pour la forêt aléatoire.
+
+%======================================================================
+\section{Analyse critique}
+
+\subsection{Défaut de seuil découvert après l'ouverture}
+\label{sec:defaut}
+Le seuil à FPR 1~\% était lu sur les scores des modèles de la validation interne, puis appliqué au modèle final réajusté sur tout l'entraînement. Or l'échelle d'un modèle linéaire change d'un ajustement à l'autre, et fortement pour \cc, qui divise $w$ par une marge calibrée. Le seuil gelé de \cc\ ($36{,}6$) dépasse tous les scores des normales de l'entraînement ($\le 8{,}7$), d'où un rappel et un FPR nuls (figure~\ref{fig:defaut}).
+
+Le défaut touche tous les modèles linéaires, et il invalide H4 ainsi que les rappels scellés à FPR 1~\% des modèles linéaires. Il ne touche pas les fréquences $S$, ni la forêt aléatoire et STIDE. Conformément au pré-enregistrement, le test n'a pas été relu. Le code est corrigé pour la suite (seuil exprimé dans l'unité de chaque modèle) et la validation croisée de l'entraînement a été relancée.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{H4_defaut_seuil.png}
+\caption{Défaut de seuil : le seuil gelé est hors de la distribution des scores du modèle final. Diagnostic sur l'entraînement seulement.}
+\label{fig:defaut}
+\end{figure}
+
+\subsection{Moitié d'exploration et tampon}
+\label{sec:exploration}
+Sur 1000 normales de validation ouvertes une fois, la projection du modèle gelé se décale de $0{,}86$ écart-type vers les fausses alarmes, et $\Snorm$ passe de $0{,}908$ (entraînement hors pli, configuration gelée) à $0{,}826$. Le tampon $\kappa' = 2{,}14$ rend le modèle infaisable ($\delta_{ho} = 1{,}55$).
+
+\subsection{Où se loge le décalage (analyse postérieure, exploratoire)}
+\begin{table}[H]
+\centering\small
+\caption{$\Snorm$ de \cc\ ($p = 0{,}90$) selon la présence d'un appel rare de l'entraînement (fréquence $< 200$). Source : \code{outputs/strates/strates.csv}, \code{outputs/final/strates\_rares.csv}.}
+\begin{tabular}{lrrr}
+\toprule
+Strate & Entraînement hors pli & Exploration & Test scellé \\
+\midrule
+Avec appel rare & 0,924 (357) & 0,915 (662) & 0,921 (2265) \\
+Sans appel rare & 0,890 (309) & 0,651 (338) & 0,658 (1107) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le décalage est concentré dans les traces sans appel rare. Ni la longueur des traces ni la composition n'expliquent l'écart. Le score de ces traces se déplace vers l'attaque à cause d'appels courants : moins de \code{pread64} et de \code{brk}, plus de \code{\_newselect} et de \code{time} (table i386 supposée). Une hypothèse plausible, \emph{non testée}, est un changement de mélange de programmes entre entraînement et validation. Elle est invérifiable sans identifiant de programme.
+
+\subsection{Coûts de calcul}
+\begin{itemize}
+  \item Validation croisée imbriquée complète : environ 70 s. La forêt aléatoire seule en prend 165 s de temps CPU cumulé.
+  \item Grille Monte Carlo principale : 17\,280 ajustements en 90 s sur 8 processus.
+  \item Ajustements non optimaux, exclus et comptés : 28 sur 17\,280 en simulation, 12 plis sur 4680 en validation de représentation.
+\end{itemize}
+
+%======================================================================
+\section{Probabilités, calibration, SVR et références (exigences 11 à 13)}
+
+\paragraph{Contrainte de chance, score calibré, certification.} Ce travail porte sur une contrainte de chance : $\mathbb{P}[\text{marge} \ge 1] \ge p$, réécrite exactement (gaussien) ou de façon suffisante (Cantelli), vérifiée empiriquement avec des IC exacts. Le score $f(x)$ n'est pas une probabilité calibrée : Brier, log-loss et ECE ne s'appliquent pas et n'ont pas été calculés. Aucune certification adversariale n'est revendiquée. Le seuil et le FPR sont calibrés sur des données indépendantes (validation interne, partie B de \cc).
+
+\paragraph{Intervalles et dépendance.} Les IC de Clopper--Pearson~\cite{clopper1934} supposent des traces indépendantes. Les doublons et l'absence d'identifiant de session réduisent la taille effective : ces intervalles sont donc optimistes. Pour les attaques, regroupées en 18 dossiers, un bootstrap par grappes est donné en plus, et il reste approximatif.
+
+\paragraph{SVR : hors périmètre (exigence 12).} Le sujet est une classification de traces, sans cible continue ni horizon de prévision. Les travaux de régression robuste R29~\cite{huang2012} et R38~\cite{lv2014} ne s'appliquent pas.
+
+\paragraph{Références imposées (exigence 13).}
+\begin{itemize}
+  \item R39~\cite{faccini2022} (SVC et DRO) est le comparateur théorique le plus proche des perspectives.
+  \item R41~\cite{ghojogh2022} cadre la marge de Mahalanobis ; R42~\cite{cha2007} et R43~\cite{li2010} cadrent les distances entre lois et entre catégories utilisées.
+  \item R29 et R38 relèvent de la SVR, hors périmètre.
+  \item R40~\cite{bottacin2026}, préprint non évalué par les pairs, n'est pas utilisé.
+\end{itemize}
+Les théorèmes des sections~\ref{sec:formulations} et~\ref{sec:preuves} ne se transportent à la cybersécurité que si la loi de test égale celle de l'entraînement : c'est précisément l'hypothèse que le test scellé met en défaut.
+
+%======================================================================
+\section{Limites et perspectives}
+\label{sec:limites}
+
+\paragraph{Limites.}
+\begin{itemize}
+  \item Pas d'identifiant de session : des quasi-doublons peuvent relier les moitiés d'exploration et scellée.
+  \item 18 grappes d'attaque seulement : les intervalles sur les attaques sont larges.
+  \item Le test du devoir (annexe~\ref{ann:devoir}) a été vu en entier avant le volet recherche. Il n'a servi à aucun choix, mais le décalage qu'il montrait a orienté les questions.
+  \item Aucune référence publiée n'a été reproduite : le protocole de Creech et Hu~\cite{creech2014} diffère du nôtre (découpage, représentation, métriques), et la reproduction n'a pas été tentée faute de temps.
+  \item H4 est perdue à cause du défaut de seuil. Le mode \code{ls} reste provisoire.
+  \item La licence d'ADFA-LD reste à vérifier.
+\end{itemize}
+
+\paragraph{Perspectives.} Toute amélioration doit être validée sur des données nouvelles, jamais sur le test scellé.
+\begin{enumerate}
+  \item Contraintes de chance distributionnellement robustes~\cite{wang2018,lin2024,faccini2022}, avec un ensemble d'ambiguïté calibré.
+  \item Une représentation plus séparatrice, qui augmenterait $\delta^\star$ et rendrait peut-être Cantelli faisable.
+  \item Le traitement séparé des traces sans appel rare.
+  \item Une calibration conforme, et une validation externe sur LID-DS.
+\end{enumerate}
+
+\section{Conclusion}
+La garantie probabiliste de marge d'un SVM à contrainte de chance ne se transporte pas de l'entraînement au test scellé sur ADFA-LD. L'échec s'accompagne d'un décalage de distribution mesuré, puis répliqué, dont la cause n'est pas établie. La règle de Cantelli et un tampon dimensionné sur le décalage sont infaisables, et la condition $\delta^\star > \kappa$, démontrée et validée, le prédit avant tout apprentissage. Pour la détection seule, une forêt aléatoire domine les modèles linéaires. Ces résultats négatifs, obtenus sous pré-enregistrement, délimitent les conditions dans lesquelles une garantie de chance peut être annoncée en détection d'intrusion.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+%======================================================================
+\section{Volet devoir : n-grammes et classifieurs}
+\label{ann:devoir}
+Les fréquences de 3, 5 et 7-grammes ont été recomptées et comparées au script fourni. Ses 3-grammes sont faux sur chaque trace : le dernier 3-gramme manque, et celui de position $L-5$ est compté deux fois. Le top 30~\% donne 3955, 19\,408 et 36\,463 colonnes. Sur le test du devoir, aucun des 15 classifieurs ne bat la référence « toujours Normal » en exactitude ($94{,}78~\%$), et les FPR vont de $8{,}7~\%$ à $39{,}6~\%$. Détail dans \code{docs/assignment\_report.md}.
+
+\section{Extensions exploratoires}
+\label{ann:extensions}
+Une insertion de $10~\%$ d'appels normaux dans les attaques fait chuter le rappel du mode \code{class} de $0{,}526$ à $0{,}159$. Le modèle robuste à l'insertion est dégénéré sur comptes bruts. Un balayage du ridge de $10^{-8}$ à $1$ change peu $\Snorm$. Ces résultats sont exploratoires (\code{outputs/extensions/}).
+
+\section{Reproduction}
+\begin{verbatim}
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/pytest -q
+make smoke         # pipeline complet sur données synthétiques
+make reproduce     # train et simulations (test jamais rouvert)
+python scripts/15_extra_metrics.py   # PR-AUC et bornes de FPR
+python scripts/19_figures.py         # figures de ce rapport
+\end{verbatim}
+Le dépôt contient le journal complet (\code{docs/LOG.md}), les écarts au plan (\code{docs/DEVIATIONS.md}) et l'index des résultats (\code{docs/RESULTATS\_INDEX.md}).
+
+\end{document}
